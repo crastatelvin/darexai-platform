@@ -8,7 +8,9 @@ import {
   Briefcase,
   User,
   Phone,
-  Mail
+  Mail,
+  Pencil,
+  Trash2
 } from 'lucide-react';
 
 interface Contact {
@@ -44,6 +46,7 @@ export default function CRMPipeline() {
   
   // Add Contact Form State
   const [showAddContact, setShowAddContact] = useState(false);
+  const [editingContactId, setEditingContactId] = useState<string | null>(null);
   const [newContactName, setNewContactName] = useState('');
   const [newContactEmail, setNewContactEmail] = useState('');
   const [newContactPhone, setNewContactPhone] = useState('');
@@ -105,26 +108,60 @@ export default function CRMPipeline() {
     };
   }, []);
 
+  const resetContactForm = () => {
+    setNewContactName('');
+    setNewContactEmail('');
+    setNewContactPhone('');
+    setNewContactStatus('LEAD');
+    setEditingContactId(null);
+    setShowAddContact(false);
+  };
+
+  const openEditContact = (contact: Contact) => {
+    setEditingContactId(contact.id);
+    setNewContactName(contact.name);
+    setNewContactEmail(contact.email || '');
+    setNewContactPhone(contact.phone || '');
+    setNewContactStatus(contact.status);
+    setShowAddContact(true);
+  };
+
+  const handleDeleteContact = async (contact: Contact) => {
+    if (!window.confirm(`Delete contact "${contact.name}"? This also removes their deals and timeline.`)) return;
+    try {
+      const res = await fetch(`/api/crm/contacts?id=${contact.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        window.alert(data.error || 'Only workspace owners/admins can delete contacts.');
+        return;
+      }
+      fetchData();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const handleAddContact = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const isEdit = editingContactId !== null;
       const res = await fetch('/api/crm/contacts', {
-        method: 'POST',
+        method: isEdit ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          ...(isEdit ? { id: editingContactId } : {}),
           name: newContactName,
-          email: newContactEmail,
-          phone: newContactPhone,
+          email: newContactEmail || undefined,
+          phone: newContactPhone || undefined,
           status: newContactStatus,
         }),
       });
       if (res.ok) {
-        setNewContactName('');
-        setNewContactEmail('');
-        setNewContactPhone('');
-        setNewContactStatus('LEAD');
-        setShowAddContact(false);
+        resetContactForm();
         fetchData();
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        window.alert(data.error || 'Failed to save contact.');
       }
     } catch (err) {
       console.error(err);
@@ -316,12 +353,13 @@ export default function CRMPipeline() {
                   <th className="px-6 py-4">Contact Info</th>
                   <th className="px-6 py-4">Status</th>
                   <th className="px-6 py-4">Created Date</th>
+                  <th className="px-6 py-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-900">
                 {contacts.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-6 py-8 text-center text-zinc-500">
+                    <td colSpan={5} className="px-6 py-8 text-center text-zinc-500">
                       No contacts found in this workspace. Create one above!
                     </td>
                   </tr>
@@ -349,6 +387,16 @@ export default function CRMPipeline() {
                       </td>
                       <td className="px-6 py-4 text-xs text-zinc-500">
                         {new Date(contact.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="flex justify-end gap-1">
+                          <button type="button" aria-label={`Edit ${contact.name}`} onClick={() => openEditContact(contact)} className="p-1.5 rounded-md text-zinc-400 hover:text-blue-300 hover:bg-zinc-800 transition">
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button type="button" aria-label={`Delete ${contact.name}`} onClick={() => void handleDeleteContact(contact)} className="p-1.5 rounded-md text-zinc-400 hover:text-red-300 hover:bg-zinc-800 transition">
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -439,7 +487,7 @@ export default function CRMPipeline() {
       {showAddContact && (
         <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
           <form onSubmit={handleAddContact} className="w-full max-w-md p-6 rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl relative space-y-4">
-            <h3 className="text-lg font-bold text-white">Create New Contact</h3>
+            <h3 className="text-lg font-bold text-white">{editingContactId ? 'Edit Contact' : 'Create New Contact'}</h3>
             
             <div className="space-y-3">
               <div>
@@ -490,7 +538,7 @@ export default function CRMPipeline() {
             <div className="flex justify-end gap-3 pt-3 border-t border-zinc-800/60">
               <button
                 type="button"
-                onClick={() => setShowAddContact(false)}
+                onClick={resetContactForm}
                 className="px-4 py-2 border border-zinc-800 hover:border-zinc-700 bg-zinc-900 rounded-xl text-xs font-semibold text-zinc-300"
               >
                 Cancel
@@ -499,7 +547,7 @@ export default function CRMPipeline() {
                 type="submit"
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold"
               >
-                Create Contact
+                {editingContactId ? 'Save Changes' : 'Create Contact'}
               </button>
             </div>
           </form>

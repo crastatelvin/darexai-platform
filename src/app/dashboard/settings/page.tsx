@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bot, KeyRound, MessageSquare, Save, PlugZap } from 'lucide-react';
+import { Bot, KeyRound, MessageSquare, Save, PlugZap, Users, UserPlus, Trash2 } from 'lucide-react';
+import { authClient } from '@/lib/auth-client';
 
 interface AIProviderMeta {
   id: string;
@@ -32,6 +33,13 @@ interface SettingsState {
   whatsappAccessTokenFromWorkspace: boolean;
   whatsappPhoneNumberId: string | null;
   whatsappAutoReply: boolean;
+}
+
+interface TeamMember {
+  id: string;
+  userId: string;
+  role: string;
+  user?: { email?: string; name?: string } | null;
 }
 
 interface TestResult {
@@ -72,6 +80,13 @@ export default function SettingsPage() {
   const [aiFastModel, setAiFastModel] = useState('');
   const [aiBaseUrl, setAiBaseUrl] = useState('');
 
+  // Team state
+  const [orgId, setOrgId] = useState<string | null>(null);
+  const [members, setMembers] = useState<TeamMember[]>([]);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<'member' | 'admin' | 'owner'>('member');
+  const [teamBusy, setTeamBusy] = useState(false);
+
   // WhatsApp form state
   const [waToken, setWaToken] = useState('');
   const [waPhoneId, setWaPhoneId] = useState('');
@@ -94,6 +109,28 @@ export default function SettingsPage() {
         setAiBaseUrl(data.ai?.baseUrl || '');
         setWaPhoneId(data.whatsappPhoneNumberId || '');
         setWaAutoReply(data.whatsappAutoReply);
+        // Team: resolve active workspace, then list its members.
+        try {
+          const meRes = await fetch('/api/auth/me');
+          if (meRes.ok) {
+            const me = (await meRes.json()) as { tenant?: { id: string } | null };
+            const tid = me.tenant?.id || null;
+            setOrgId(tid);
+            if (tid) {
+              const listRes = await authClient.organization.listMembers({
+                query: { organizationId: tid, limit: 100 },
+              });
+              const raw = listRes.data as unknown as
+                | TeamMember[]
+                | { members?: TeamMember[] }
+                | null;
+              const list = Array.isArray(raw) ? raw : raw?.members || [];
+              setMembers(list);
+            }
+          }
+        } catch {
+          // Team panel is best-effort; settings above remain usable.
+        }
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Failed to load settings');
       } finally {
@@ -111,6 +148,73 @@ export default function SettingsPage() {
     if (aiFastModel.trim()) payload.aiFastModel = aiFastModel.trim();
     if (aiBaseUrl.trim()) payload.aiBaseUrl = aiBaseUrl.trim();
     return payload;
+  };
+
+  const refreshMembers = async () => {
+    if (!orgId) return;
+    const listRes = await authClient.organization.listMembers({
+      query: { organizationId: orgId, limit: 100 },
+    });
+    const raw = listRes.data as unknown as TeamMember[] | { members?: TeamMember[] } | null;
+    setMembers(Array.isArray(raw) ? raw : raw?.members || []);
+  };
+
+  const inviteMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orgId) return;
+    setTeamBusy(true);
+    setError(null);
+    setInfo(null);
+    try {
+      const { error: inviteError } = await authClient.organization.inviteMember({
+        email: inviteEmail.trim(),
+        role: inviteRole,
+        organizationId: orgId,
+      });
+      if (inviteError) throw inviteError;
+      setInviteEmail('');
+      setInfo(`Invitation sent to ${inviteEmail.trim()} (they will receive an email link).`);
+      await refreshMembers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to send invitation (admin/owner role required).');
+    } finally {
+      setTeamBusy(false);
+    }
+  };
+
+  const removeMember = async (member: TeamMember) => {
+    if (!orgId) return;
+    if (!window.confirm(`Remove ${member.user?.email || 'this member'} from the workspace?`)) return;
+    setTeamBusy(true);
+    setError(null);
+    try {
+      const { error: removeError } = await authClient.organization.removeMember({
+        memberIdOrEmail: member.id,
+        organizationId: orgId,
+      });
+      if (removeError) throw removeError;
+      await refreshMembers();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to remove member.');
+    } finally {
+      setTeamBusy(false);
+    }
+  };
+
+  const changeMemberRole = async (member: TeamMember, role: string) => {
+    if (!orgId) return;
+    setError(null);
+    const prev = members;
+    setMembers((ms) => ms.map((m) => (m.id === member.id ? { ...m, role } : m)));
+    const { error: roleError } = await authClient.organization.updateMemberRole({
+      memberId: member.id,
+      role: role as 'owner' | 'admin' | 'member',
+      organizationId: orgId,
+    });
+    if (roleError) {
+      setMembers(prev);
+      setError(roleError.message || 'Failed to update role (owner required for some changes).');
+    }
   };
 
   const save = async (e: React.FormEvent) => {
@@ -296,6 +400,66 @@ export default function SettingsPage() {
           <KeyRound className="w-3.5 h-3.5" /> Keys are encrypted (AES-256-GCM) at rest and masked in all responses.
         </p>
       </form>
+
+      <section className="p-5 rounded-2xl border border-zinc-800 bg-zinc-900/40 backdrop-blur space-y-4">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-white">
+          <Users className="w-4 h-4 text-violet-400" /> Team Members
+          <span className="text-[11px] px-2 py-0.5 rounded-full border border-zinc-700 text-zinc-400">{members.length} member{members.length === 1 ? '' : 's'}</span>
+        </h2>
+
+        <ul className="divide-y divide-zinc-800">
+          {members.length === 0 ? (
+            <li className="py-3 text-sm text-zinc-500">Loading members…</li>
+          ) : (
+            members.map((member) => (
+              <li key={member.id} className="py-3 flex flex-wrap items-center gap-3">
+                <div className="flex-1 min-w-40">
+                  <p className="text-sm font-medium text-zinc-100">{member.user?.name || 'Workspace member'}</p>
+                  <p className="text-xs text-zinc-500">{member.user?.email || member.userId}</p>
+                </div>
+                <select
+                  aria-label={`Role for ${member.user?.email || 'member'}`}
+                  value={member.role}
+                  onChange={(e) => void changeMemberRole(member, e.target.value)}
+                  className="bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-zinc-200 text-xs focus:outline-none focus:border-blue-500"
+                >
+                  <option value="owner">Owner</option>
+                  <option value="admin">Admin</option>
+                  <option value="member">Member</option>
+                </select>
+                <button
+                  type="button"
+                  aria-label={`Remove ${member.user?.email || 'member'}`}
+                  disabled={teamBusy}
+                  onClick={() => void removeMember(member)}
+                  className="p-1.5 rounded-md text-zinc-500 hover:text-red-300 hover:bg-zinc-800 transition disabled:opacity-50"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
+
+        <form onSubmit={inviteMember} className="flex flex-wrap gap-3 items-end pt-2 border-t border-zinc-800/60">
+          <div className="flex-1 min-w-52">
+            <label htmlFor="invite-email" className="block text-zinc-400 text-xs font-semibold uppercase tracking-wider mb-2">Invite by email</label>
+            <input id="invite-email" type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} required className={inputCls} placeholder="teammate@company.com" />
+          </div>
+          <div>
+            <label htmlFor="invite-role" className="block text-zinc-400 text-xs font-semibold uppercase tracking-wider mb-2">Role</label>
+            <select id="invite-role" value={inviteRole} onChange={(e) => setInviteRole(e.target.value as 'member' | 'admin' | 'owner')} className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2.5 text-zinc-200 text-sm focus:outline-none focus:border-blue-500">
+              <option value="member">Member</option>
+              <option value="admin">Admin</option>
+              <option value="owner">Owner</option>
+            </select>
+          </div>
+          <button type="submit" disabled={teamBusy || !orgId} className="inline-flex items-center gap-2 py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700/80 border border-zinc-700 text-zinc-100 text-sm font-medium rounded-lg disabled:opacity-50">
+            <UserPlus className="w-4 h-4" /> {teamBusy ? 'Sending…' : 'Send invite'}
+          </button>
+        </form>
+        <p className="text-xs text-zinc-500">Invited teammates get an email link to join this workspace. Inviting requires an admin or owner role.</p>
+      </section>
     </div>
   );
 }

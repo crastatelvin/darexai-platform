@@ -32,6 +32,9 @@ RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
 COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY --from=builder /app/node_modules/.bin/prisma ./node_modules/.bin/prisma
+# Re-create the prisma CLI shim so `npx prisma migrate deploy` (Fly release
+# command) resolves reliably inside the slim runner image.
+RUN ln -sf ../prisma/build/index.js node_modules/.bin/prisma && chmod +x node_modules/prisma/build/index.js || true
 COPY --from=builder /app/prisma ./prisma
 
 # Next standalone server + static assets + public

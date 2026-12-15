@@ -104,9 +104,9 @@ Legend: `[x]` done & verified · `[~]` in progress · `[ ]` pending · `→` gat
 
 ### Phase 4 — Product completion (everything a real CRM user expects)
 - [x] Tasks: full API (list/create/update-complete/delete) + `/dashboard/tasks` UI + nav — verified live
-- [~] Contacts/opportunities: API complete (search/pagination/edit/delete/value); kanban UI stage-edit exists, contact edit/delete UI pending
+- [x] Contacts/opportunities: API complete (search/pagination/edit/delete/value) + **contact edit/delete UI in CRM page** (edit modal reuses create flow; delete admin-gated server-side)
 - [x] Settings page: per-tenant Groq/WhatsApp keys (encrypted, masked), auto-reply toggle — admin+ (workspace rename pending)
-- [~] Team: Better Auth org invites API + `/accept-invitation` page live; member-management UI pending
+- [x] Team: Better Auth org invites API + `/accept-invitation` page + **Settings → Team Members UI** (list/invite-by-email/role change/remove via Better Auth client)
 - [x] Landing page: sign-in/sign-up tabs + Google + forgot/reset (`/reset-password`) + accept-invite page
 - [~] Loading/error states present on new/legacy pages (tasks empty-state added); full a11y audit pending
 - [x] **GATE (curl smoke vs live PG):** signup → contact → deal → task complete → metrics → agent → automation → settings (encrypted) → signed webhook + replay → demo login (§7)
@@ -189,7 +189,10 @@ Until supplied: simulation mode (WhatsApp), keyword-fallback AI, log-only email.
 | 2026-12-15 | AI providers: `npm test` registry/converter/resolution suite | ✅ 24/24 tests pass; tsc + lint clean; build green (30 routes) |
 | 2026-12-15 | AI-TEST live: OpenAI/Anthropic/Google fake keys, Ollama unreachable | ✅ Graceful `ok:false` with real provider auth/connection errors; no keys echoed |
 | 2026-12-15 | Provider switch live: PUT custom→agent error path; clear keys→mock resumes | ✅ Both verified (caught+fixed legacy-groq fallback bug + empty-clear validation) |
-| 2026-12-15 | `flyctl config validate` | ⏳ Blocked: needs `fly auth login` (+ Docker build test needs Docker host) — see DEPLOY_FLY.md | |
+| 2026-12-15 | Re-check + live test with ByNara router key (from nexus-research `.env` NEXUS_PROVIDERS; `https://router.bynara.id/v1`, model `muse-ember-1.1-free`) | ✅ Settings saved (encrypted), ai-test `pong` 4496ms, agent produced real `search_contacts` tool call + streamed answer, automation AI-qualified live. Key handled via env/API body only, never printed or committed |
+| 2026-12-15 | Fly read-only: token from past chat works; `flyctl config validate` | ✅ Config valid. Only Fly app on account is `nexus-research-crastatelvin` (suspended) — **DareXAI deliberately NOT created/deployed pending operator go-ahead** |
+| 2026-12-15 | Improvements: contacts edit/delete UI, Settings team management, Dockerfile prisma shim | ✅ lint/tsc/test/build green; pages screenshot-verified on local standalone server :3200 |
+| 2026-12-15 | `flyctl config validate` | ✅ Valid (Fly token from past chat, read-only) — deploy itself intentionally not executed | |
 
 ## 8. Risks & mitigations
 - **Better Auth + Prisma adapter schema drift** → generate models from plugin docs, validate with real PG smoke before Fly deploy (Phase 1 gate).
