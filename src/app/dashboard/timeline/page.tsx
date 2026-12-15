@@ -14,11 +14,6 @@ import {
   Brain
 } from 'lucide-react';
 
-interface Contact {
-  name: string;
-  email: string | null;
-}
-
 interface TimelineEvent {
   id: string;
   type: string;
@@ -28,7 +23,7 @@ interface TimelineEvent {
   sentiment: string | null;
   intent: string | null;
   createdAt: string;
-  contact: Contact;
+  contactName: string;
 }
 
 export default function UnifiedTimeline() {
@@ -61,7 +56,7 @@ export default function UnifiedTimeline() {
   const filteredEvents = events.filter((e) => {
     const matchesType = typeFilter === 'all' || e.type === typeFilter;
     const matchesSearch = 
-      e.contact.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (e.contactName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       e.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       e.body.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesType && matchesSearch;
@@ -189,7 +184,7 @@ export default function UnifiedTimeline() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-900 pb-3">
                     
                     <div className="flex items-center gap-2">
-                      <span className="font-extrabold text-white text-sm">{event.contact.name}</span>
+                      <span className="font-extrabold text-white text-sm">{event.contactName}</span>
                       <span className={`text-[10px] font-bold uppercase tracking-wider flex items-center gap-0.5 px-2 py-0.5 rounded border ${
                         isInbound ? 'bg-blue-500/10 text-blue-400 border-blue-500/10' : 'bg-amber-500/10 text-amber-400 border-amber-500/10'
                       }`}>

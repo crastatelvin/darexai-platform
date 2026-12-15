@@ -46,9 +46,12 @@ export const auth = betterAuth({
   database: prismaAdapter(db, { provider: "postgresql" }),
   emailAndPassword: {
     enabled: true,
-    requireEmailVerification:
-      process.env.REQUIRE_EMAIL_VERIFICATION === "true" ||
-      process.env.NODE_ENV === "production",
+    // Explicit env wins (set REQUIRE_EMAIL_VERIFICATION=false on Fly until
+    // Resend is configured, so signups are not stranded unverified);
+    // otherwise required in production.
+    requireEmailVerification: process.env.REQUIRE_EMAIL_VERIFICATION
+      ? process.env.REQUIRE_EMAIL_VERIFICATION === "true"
+      : process.env.NODE_ENV === "production",
     minPasswordLength: 10,
     maxPasswordLength: 128,
     sendResetPassword: async ({ user, url }) => {
