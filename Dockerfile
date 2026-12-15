@@ -22,6 +22,10 @@ ENV NEXT_PUBLIC_DEMO_LOGIN=$NEXT_PUBLIC_DEMO_LOGIN
 ENV NEXT_TELEMETRY_DISABLED=1
 # prisma generate runs via postinstall; ensure client exists for the builder.
 RUN npx prisma generate && npm run build
+# Keep only production dependencies for the runner. The full prod tree is
+# required at runtime anyway: `prisma migrate deploy` (Fly release command)
+# loads @prisma/config -> effect/c12/etc., which a partial copy would break.
+RUN npm prune --omit=dev
 
 # --- runner ---
 FROM base AS runner
@@ -32,19 +36,17 @@ ENV HOSTNAME=0.0.0.0
 # Non-root runtime user
 RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
 
-# Prisma CLI (for `prisma migrate deploy` release command) + engines
-COPY --from=builder /app/node_modules/prisma ./node_modules/prisma
-COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
-COPY --from=builder /app/node_modules/.bin/prisma ./node_modules/.bin/prisma
-# Re-create the prisma CLI shim so `npx prisma migrate deploy` (Fly release
-# command) resolves reliably inside the slim runner image.
-RUN ln -sf ../prisma/build/index.js node_modules/.bin/prisma && chmod +x node_modules/prisma/build/index.js || true
 COPY --from=builder /app/prisma ./prisma
 
 # Next standalone server + static assets + public
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+
+# Full production node_modules (pruned in builder) — includes the Prisma CLI
+# and its complete dependency tree for `prisma migrate deploy`, plus the
+# generated Prisma client. Copied after standalone so it takes precedence.
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
 
 USER nextjs
 EXPOSE 3000
