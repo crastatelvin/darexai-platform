@@ -1,6 +1,6 @@
 # Deploying DareXAI to Fly.io — Runbook
 
-Production target: **Fly.io app `darexai-platform` + Fly Managed Postgres**, region `bom` (Mumbai; change `primary_region` in `fly.toml` to your region).
+Production target: **Fly.io app `darexai-platform` + Fly Managed Postgres**, region `sin` (Singapore — closest Managed-Postgres region to India on this account; `bom` is not offered).
 
 > Everything below needs your Fly.io account and real credentials. Nothing here has been executed yet — the app is fully verified locally (build, tests, live Postgres smoke) and ready to deploy.
 
@@ -16,8 +16,8 @@ fly auth login
 
 ```bash
 fly apps create darexai-platform            # name must match fly.toml `app`
-fly postgres create --name darexai-db --region bom   # Managed Postgres (Developer plan ~$4/mo)
-fly postgres attach darexai-db --app darexai-platform  # sets DATABASE_URL secret on the app
+fly mpg create --name darexai-db --region sin --plan Developer   # Managed Postgres ($4/mo Developer plan)
+fly mpg attach <cluster-id> --app darexai-platform               # sets DATABASE_URL secret on the app
 ```
 
 ## 2. Set secrets (never commit these)

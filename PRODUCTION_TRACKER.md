@@ -1,6 +1,6 @@
 # DareXAI — Production Upgrade Tracker & Checklist
 
-> **Status:** PHASES 0–3 + 5 DONE · Phase 4 mostly done · Fly deploy pending operator credentials (see §6 gate) · **Started:** 2026-12-15 · **Working copy:** `/home/devi/Projects/darexai-platform`
+> **Status:** ✅ LIVE on Fly.io — https://darexai-platform.fly.dev (deployed 2026-12-15, region sin, Managed Postgres). Local demo kept running in parallel. · **Started:** 2026-12-15 · **Working copy:** `/home/devi/Projects/darexai-platform`
 > **Upstream:** https://github.com/crastatelvin/darexai-platform @ `bc973df`
 > **Rule:** "Real production only" — no mock-auth in production, no plaintext secrets, no
 > committed generated code, every phase ends with a green build + tests before moving on.
@@ -192,7 +192,9 @@ Until supplied: simulation mode (WhatsApp), keyword-fallback AI, log-only email.
 | 2026-12-15 | Re-check + live test with ByNara router key (from nexus-research `.env` NEXUS_PROVIDERS; `https://router.bynara.id/v1`, model `muse-ember-1.1-free`) | ✅ Settings saved (encrypted), ai-test `pong` 4496ms, agent produced real `search_contacts` tool call + streamed answer, automation AI-qualified live. Key handled via env/API body only, never printed or committed |
 | 2026-12-15 | Fly read-only: token from past chat works; `flyctl config validate` | ✅ Config valid. Only Fly app on account is `nexus-research-crastatelvin` (suspended) — **DareXAI deliberately NOT created/deployed pending operator go-ahead** |
 | 2026-12-15 | Improvements: contacts edit/delete UI, Settings team management, Dockerfile prisma shim | ✅ lint/tsc/test/build green; pages screenshot-verified on local standalone server :3200 |
-| 2026-12-15 | `flyctl config validate` | ✅ Valid (Fly token from past chat, read-only) — deploy itself intentionally not executed | |
+| 2026-12-15 | **Fly.io deploy** (app `darexai-platform`, MPG `darexai-db` dev-256/sin, secrets incl. ByNara AI env) | ✅ Deployed after fixing runner `node_modules` for release-migrate; scaled to 1 machine |
+| 2026-12-15 | Live smoke on https://darexai-platform.fly.dev (health/signup/me/ai-test/agent multi-tool) | ✅ All pass (`pong` 1875ms from sin); local demo on :3200 kept running in parallel |
+| 2026-12-15 | `flyctl config validate` | ✅ Valid (Fly token from past chat) | |
 
 ## 8. Risks & mitigations
 - **Better Auth + Prisma adapter schema drift** → generate models from plugin docs, validate with real PG smoke before Fly deploy (Phase 1 gate).
