@@ -288,6 +288,12 @@ model TenantSetting {
   organization           Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   groqApiKeyEnc          String?
   groqModel              String?
+  // Unified multi-provider AI configuration (see src/lib/ai-providers.ts)
+  aiProvider             String   @default("groq")
+  aiApiKeyEnc            String?
+  aiModel                String?
+  aiFastModel            String?
+  aiBaseUrl              String?
   whatsappAccessTokenEnc String?
   whatsappPhoneNumberId  String?
   whatsappVerifyTokenEnc String?

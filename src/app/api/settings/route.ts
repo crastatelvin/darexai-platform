@@ -4,16 +4,27 @@ import { db } from "@/lib/db";
 import { encryptSecret } from "@/lib/crypto";
 import { settingsUpdateSchema, parseBody } from "@/lib/validation";
 import { getResolvedSettings } from "@/lib/settings";
+import { aiProviderCatalog, getTenantAIConfig } from "@/lib/ai-providers";
 import { logger } from "@/lib/logger";
 
 /** Workspace integration settings. Secrets are write-only from the client's view. */
 export const GET = withAuth(
   async (_req, ctx) => {
-    const [resolved, row] = await Promise.all([
+    const [resolved, row, aiConfig] = await Promise.all([
       getResolvedSettings(ctx.tenantId),
       db.tenantSetting.findUnique({ where: { organizationId: ctx.tenantId } }),
+      getTenantAIConfig(ctx.tenantId),
     ]);
     return NextResponse.json({
+      ai: {
+        provider: aiConfig.provider,
+        model: aiConfig.model,
+        fastModel: aiConfig.fastModel,
+        baseUrl: aiConfig.baseUrl,
+        configured: aiConfig.configured,
+        apiKeyFromWorkspace: !!row?.aiApiKeyEnc,
+        providers: aiProviderCatalog(),
+      },
       groqApiKeyConfigured: !!resolved.groqApiKey,
       groqApiKeyFromWorkspace: !!row?.groqApiKeyEnc,
       groqModel: resolved.groqModel,
@@ -38,13 +49,37 @@ export const PUT = withAuth(
     const data: {
       groqApiKeyEnc?: string | null;
       groqModel?: string;
+      aiProvider?: string;
+      aiApiKeyEnc?: string | null;
+      aiModel?: string | null;
+      aiFastModel?: string | null;
+      aiBaseUrl?: string | null;
       whatsappAccessTokenEnc?: string | null;
       whatsappPhoneNumberId?: string | null;
       whatsappAutoReply?: boolean;
     } = {};
-    if (d.groqApiKey) data.groqApiKeyEnc = encryptSecret(d.groqApiKey);
-    if (d.clearGroqApiKey) data.groqApiKeyEnc = null;
-    if (d.groqModel !== undefined) data.groqModel = d.groqModel;
+    if (d.groqApiKey) {
+      const enc = encryptSecret(d.groqApiKey);
+      data.groqApiKeyEnc = enc;
+      data.aiApiKeyEnc = enc;
+      data.aiProvider = "groq";
+    }
+    if (d.clearGroqApiKey) {
+      data.groqApiKeyEnc = null;
+      data.aiApiKeyEnc = null;
+    }
+    if (d.groqModel !== undefined) {
+      data.groqModel = d.groqModel;
+      data.aiModel = d.groqModel;
+    }
+
+    // Unified multi-provider AI fields
+    if (d.aiProvider !== undefined) data.aiProvider = d.aiProvider;
+    if (d.aiApiKey) data.aiApiKeyEnc = encryptSecret(d.aiApiKey);
+    if (d.clearAiApiKey) data.aiApiKeyEnc = null;
+    if (d.aiModel !== undefined) data.aiModel = d.aiModel || null;
+    if (d.aiFastModel !== undefined) data.aiFastModel = d.aiFastModel || null;
+    if (d.aiBaseUrl !== undefined) data.aiBaseUrl = d.aiBaseUrl || null;
     if (d.whatsappAccessToken)
       data.whatsappAccessTokenEnc = encryptSecret(d.whatsappAccessToken);
     if (d.clearWhatsappAccessToken) data.whatsappAccessTokenEnc = null;
@@ -81,8 +116,16 @@ export const PUT = withAuth(
     });
     logger.info({ tenantId: ctx.tenantId }, "Workspace settings updated");
 
+    const aiConfig = await getTenantAIConfig(ctx.tenantId);
     return NextResponse.json({
-      groqApiKeyConfigured: !!row.groqApiKeyEnc,
+      ai: {
+        provider: aiConfig.provider,
+        model: aiConfig.model,
+        fastModel: aiConfig.fastModel,
+        baseUrl: aiConfig.baseUrl,
+        configured: aiConfig.configured,
+      },
+      groqApiKeyConfigured: !!row.groqApiKeyEnc || aiConfig.provider === "groq" && aiConfig.configured,
       whatsappAccessTokenConfigured: !!row.whatsappAccessTokenEnc,
       whatsappPhoneNumberId: row.whatsappPhoneNumberId,
       whatsappAutoReply: row.whatsappAutoReply,

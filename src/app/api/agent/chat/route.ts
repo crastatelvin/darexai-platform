@@ -2,88 +2,75 @@ import { NextRequest, NextResponse } from "next/server";
 import { withAuth, type TenantContext } from "@/lib/protected-route";
 import { db } from "@/lib/db";
 import { nextBestAction } from "@/lib/crm-logic";
-import { getGroqForTenant } from "@/lib/ai";
+import {
+  chatWithTools,
+  getTenantAIConfig,
+  type InternalMessage,
+  type InternalToolDef,
+  type ResolvedAIConfig,
+} from "@/lib/ai-providers";
 import { getResolvedSettings, isWhatsAppConfigured } from "@/lib/settings";
 import { sendWhatsAppMessage } from "@/lib/whatsapp";
 import { agentChatSchema, parseBody } from "@/lib/validation";
 import { rateLimit, clientIp, RATE_LIMITS } from "@/lib/rate-limit";
 import { logger } from "@/lib/logger";
-import type {
-  ChatCompletionMessageParam,
-  ChatCompletionTool,
-} from "groq-sdk/resources/chat/completions";
 
-const GROQ_TOOLS: ChatCompletionTool[] = [
+const TOOL_DEFS: InternalToolDef[] = [
   {
-    type: "function",
-    function: {
-      name: "search_contacts",
-      description: "Search for customer contacts in this workspace by name or email.",
-      parameters: {
-        type: "object",
-        properties: { query: { type: "string", description: "Name or email keyword" } },
-        required: ["query"],
-      },
+    name: "search_contacts",
+    description: "Search for customer contacts in this workspace by name or email.",
+    parameters: {
+      type: "object",
+      properties: { query: { type: "string", description: "Name or email keyword" } },
+      required: ["query"],
     },
   },
   {
-    type: "function",
-    function: {
-      name: "create_task",
-      description: "Create a reminder or follow-up task for a user and contact.",
-      parameters: {
-        type: "object",
-        properties: {
-          title: { type: "string", description: "Title of the task" },
-          description: { type: "string", description: "Detailed description" },
-          dueDateDaysFromNow: { type: "number", description: "Days from now the task is due" },
-          contactName: { type: "string", description: "Name of the contact this task is associated with" },
+    name: "create_task",
+    description: "Create a reminder or follow-up task for a user and contact.",
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Title of the task" },
+        description: { type: "string", description: "Detailed description" },
+        dueDateDaysFromNow: { type: "number", description: "Days from now the task is due" },
+        contactName: { type: "string", description: "Name of the contact this task is associated with" },
+      },
+      required: ["title"],
+    },
+  },
+  {
+    name: "update_opportunity",
+    description: "Update the status or pipeline stage of an existing opportunity.",
+    parameters: {
+      type: "object",
+      properties: {
+        opportunityTitle: { type: "string", description: "Title of the opportunity to update" },
+        status: {
+          type: "string",
+          description: "New status stage",
+          enum: ["NEW", "QUALIFYING", "PROPOSAL", "NEGOTIATION", "WON", "LOST"],
         },
-        required: ["title"],
       },
+      required: ["opportunityTitle", "status"],
     },
   },
   {
-    type: "function",
-    function: {
-      name: "update_opportunity",
-      description: "Update the status or pipeline stage of an existing opportunity.",
-      parameters: {
-        type: "object",
-        properties: {
-          opportunityTitle: { type: "string", description: "Title of the opportunity to update" },
-          status: {
-            type: "string",
-            description: "New status stage",
-            enum: ["NEW", "QUALIFYING", "PROPOSAL", "NEGOTIATION", "WON", "LOST"],
-          },
-        },
-        required: ["opportunityTitle", "status"],
+    name: "send_whatsapp",
+    description: "Send a WhatsApp message to a customer (real Meta API when configured, otherwise simulated).",
+    parameters: {
+      type: "object",
+      properties: {
+        contactName: { type: "string", description: "Name of the contact" },
+        messageText: { type: "string", description: "The text content to send" },
       },
+      required: ["contactName", "messageText"],
     },
   },
   {
-    type: "function",
-    function: {
-      name: "send_whatsapp",
-      description: "Send a WhatsApp message to a customer (real Meta API when configured, otherwise simulated).",
-      parameters: {
-        type: "object",
-        properties: {
-          contactName: { type: "string", description: "Name of the contact" },
-          messageText: { type: "string", description: "The text content to send" },
-        },
-        required: ["contactName", "messageText"],
-      },
-    },
-  },
-  {
-    type: "function",
-    function: {
-      name: "fetch_business_metrics",
-      description: "Fetch aggregate live CRM KPIs (opportunities count, revenue pipeline, pending tasks).",
-      parameters: { type: "object", properties: {}, required: [] },
-    },
+    name: "fetch_business_metrics",
+    description: "Fetch aggregate live CRM KPIs (opportunities count, revenue pipeline, pending tasks).",
+    parameters: { type: "object", properties: {}, required: [] },
   },
 ];
 
@@ -290,7 +277,7 @@ export const POST = withAuth(async (req: NextRequest, ctx: TenantContext) => {
   });
   const history = recentDesc.reverse();
 
-  const { groq, settings } = await getGroqForTenant(tenantId);
+  const aiConfig = await getTenantAIConfig(tenantId);
   const encoder = new TextEncoder();
   const convId = conversation.id;
 
@@ -302,11 +289,11 @@ export const POST = withAuth(async (req: NextRequest, ctx: TenantContext) => {
 
       let replyText = "";
       try {
-        if (!groq) {
-          // Keyword mock agent (no Groq key): still executes real DB tools.
+        if (!aiConfig.configured) {
+          // Keyword mock agent (no AI provider configured): still executes real DB tools.
           replyText = await runMockAgent(message, ctx, emit);
         } else {
-          replyText = await runGroqAgent(groq, settings.groqModel, history, message, ctx, emit);
+          replyText = await runAIAgent(aiConfig, history, message, ctx, emit);
         }
       } catch (err) {
         logger.error({ err }, "Agent chat failed");
@@ -341,58 +328,27 @@ async function streamWords(text: string, emit: Emit) {
   }
 }
 
-async function runGroqAgent(
-  groq: NonNullable<Awaited<ReturnType<typeof getGroqForTenant>>["groq"]>,
-  model: string,
+async function runAIAgent(
+  config: ResolvedAIConfig,
   history: Array<{ sender: string; text: string }>,
   currentMessage: string,
   ctx: TenantContext,
   emit: Emit,
 ): Promise<string> {
-  const payload: ChatCompletionMessageParam[] = [
-    { role: "system", content: SYSTEM_PROMPT },
-    ...history.slice(0, -1).map((m) => ({
-      role: (m.sender === "assistant" ? "assistant" : "user") as "assistant" | "user",
-      content: m.text,
-    })),
-    { role: "user", content: currentMessage },
-  ];
-
-  let completion = await groq.chat.completions.create({
-    model,
-    messages: payload,
-    tools: GROQ_TOOLS,
-    tool_choice: "auto",
-    temperature: 0.2,
+  const internalHistory: InternalMessage[] = history.map((m) =>
+    m.sender === "assistant"
+      ? { role: "assistant", content: m.text }
+      : { role: "user", content: m.text },
+  );
+  const finalText = await chatWithTools({
+    config,
+    systemPrompt: SYSTEM_PROMPT,
+    history: internalHistory,
+    currentMessage,
+    tools: TOOL_DEFS,
+    executeTool: (name, args) => executeTool(name, args, ctx),
+    onToolCall: (call) => emit({ type: "tool", toolName: call.name, args: call.args }),
   });
-
-  // Support multi-round tool use (bounded).
-  for (let round = 0; round < 4; round++) {
-    const choice = completion.choices[0];
-    const toolCalls = choice?.message?.tool_calls;
-    if (!toolCalls?.length) break;
-
-    payload.push(choice.message);
-    for (const call of toolCalls) {
-      const args = JSON.parse(call.function.arguments || "{}") as ToolArgs;
-      emit({ type: "tool", toolName: call.function.name, args });
-      const result = await executeTool(call.function.name, args, ctx);
-      payload.push({
-        role: "tool",
-        tool_call_id: call.id,
-        content: JSON.stringify(result),
-      });
-    }
-    completion = await groq.chat.completions.create({
-      model,
-      messages: payload,
-      tools: GROQ_TOOLS,
-      tool_choice: "auto",
-      temperature: 0.2,
-    });
-  }
-
-  const finalText = completion.choices[0]?.message?.content || "";
   await streamWords(finalText, emit);
   return finalText;
 }
@@ -402,7 +358,7 @@ async function runMockAgent(
   ctx: TenantContext,
   emit: Emit,
 ): Promise<string> {
-  emit({ type: "text", text: "*[Running in Mock Mode — no Groq API key configured]*\n\n" });
+  emit({ type: "text", text: "*[Running in Mock Mode — no AI provider configured]*\n\n" });
   const lower = message.toLowerCase();
   let replyText = "";
 
@@ -444,7 +400,7 @@ async function runMockAgent(
       : `Could not update opportunity: ${String(result.error)}`;
   } else {
     replyText =
-      "Hello! I am your AI Business Agent. Ask me to search contacts, create tasks, update CRM opportunities, fetch business metrics, or send WhatsApp messages. Configure a Groq API key (Settings or GROQ_API_KEY) for full AI reasoning — DB tools work regardless.";
+      "Hello! I am your AI Business Agent. Ask me to search contacts, create tasks, update CRM opportunities, fetch business metrics, or send WhatsApp messages. Configure an AI provider in Settings (AI Provider section) for full AI reasoning — DB tools work regardless.";
   }
 
   await streamWords(replyText, emit);

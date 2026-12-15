@@ -1,24 +1,16 @@
-import Groq from "groq-sdk";
 import { z } from "zod";
-import { getResolvedSettings, isAiConfigured } from "./settings";
+import {
+  chatCompletion,
+  getTenantAIConfig,
+} from "./ai-providers";
 import { logger } from "./logger";
 
 /**
- * AI service layer.
- * Models are env-configurable (`GROQ_MODEL`, `GROQ_FAST_MODEL`) because
- * providers deprecate models on a schedule — e.g. Groq shut down
- * `llama-3.3-70b-versatile` on 2026-08-16 in favour of `openai/gpt-oss-120b`.
- * Defaults live in lib/env.ts; per-tenant overrides live in Settings.
+ * AI task services (classification, lead qualification) built on the
+ * multi-provider layer in ai-providers.ts. Provider/model selection is
+ * per-workspace (Settings) with platform-env fallback; keyword fallbacks
+ * keep behaviour sane when no provider is configured.
  */
-
-export async function getGroqForTenant(tenantId?: string | null) {
-  const settings = await getResolvedSettings(tenantId);
-  if (!isAiConfigured(settings)) return { groq: null, settings };
-  return {
-    groq: new Groq({ apiKey: settings.groqApiKey as string }),
-    settings,
-  };
-}
 
 const classificationSchema = z.object({
   sentiment: z.enum(["positive", "neutral", "negative"]).default("neutral"),
@@ -49,11 +41,12 @@ export async function classifyMessage(
   text: string,
   tenantId?: string | null,
 ): Promise<MessageClassification> {
-  const { groq, settings } = await getGroqForTenant(tenantId);
-  if (!groq) return keywordClassify(text);
+  const config = await getTenantAIConfig(tenantId);
+  if (!config.configured) return keywordClassify(text);
+  // Classification runs on the fast tier (cheap + quick); reasoning tasks use the main model.
+  const fastConfig = { ...config, model: config.fastModel };
   try {
-    const completion = await groq.chat.completions.create({
-      model: settings.groqFastModel,
+    const result = await chatCompletion(fastConfig, {
       messages: [
         {
           role: "user",
@@ -63,13 +56,13 @@ and give a one-sentence summary. Respond with strict JSON only:
 {"sentiment": string, "intent": string, "summary": string}`,
         },
       ],
-      response_format: { type: "json_object" },
       temperature: 0.1,
+      jsonMode: true,
+      maxTokens: 256,
     });
-    const raw = completion.choices[0]?.message?.content || "{}";
-    return classificationSchema.parse(JSON.parse(raw));
+    return classificationSchema.parse(JSON.parse(result.text || "{}"));
   } catch (err) {
-    logger.warn({ err }, "AI classification failed, keyword fallback");
+    logger.warn({ err, provider: config.provider }, "AI classification failed, keyword fallback");
     return keywordClassify(text);
   }
 }
@@ -112,11 +105,10 @@ export async function qualifyLead(
   input: { name: string; email: string; notes?: string },
   tenantId?: string | null,
 ): Promise<LeadQualification> {
-  const { groq, settings } = await getGroqForTenant(tenantId);
-  if (!groq) return keywordQualify(input.notes);
+  const config = await getTenantAIConfig(tenantId);
+  if (!config.configured) return keywordQualify(input.notes);
   try {
-    const completion = await groq.chat.completions.create({
-      model: settings.groqModel,
+    const result = await chatCompletion(config, {
       messages: [
         {
           role: "user",
@@ -125,14 +117,14 @@ Strict JSON only: {"score": number, "reasoning": string}
 Lead: name=${input.name}, email=${input.email}, notes=${input.notes || "No description provided."}`,
         },
       ],
-      response_format: { type: "json_object" },
       temperature: 0.1,
+      jsonMode: true,
+      maxTokens: 512,
     });
-    const raw = completion.choices[0]?.message?.content || "{}";
-    const parsed = qualificationSchema.parse(JSON.parse(raw));
+    const parsed = qualificationSchema.parse(JSON.parse(result.text || "{}"));
     return { score: Math.round(parsed.score), reasoning: parsed.reasoning, source: "ai" };
   } catch (err) {
-    logger.warn({ err }, "AI qualification failed, fallback score");
+    logger.warn({ err, provider: config.provider }, "AI qualification failed, fallback score");
     return { score: 60, reasoning: "Fallback score. AI qualification unavailable.", source: "fallback" };
   }
 }

@@ -10,7 +10,7 @@
 [![Fly.io](https://img.shields.io/badge/Deployed%20on-Fly.io-7140f8?style=for-the-badge&logo=flydotio&logoColor=white)](https://fly.io/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](LICENSE)
 
-> **DareXAI** is a multi-tenant AI operations CRM: a kanban pipeline, tasks, unified timeline, an AI business agent with real database tool-calling (Groq), lead-qualification automation, and a WhatsApp (Meta Cloud API) inbox with signed webhooks, idempotent processing, and per-workspace routing.
+> **DareXAI** is a multi-tenant AI operations CRM: a kanban pipeline, tasks, unified timeline, an AI business agent with real database tool-calling (any provider: Groq, OpenAI, Claude, Gemini, Azure, OpenRouter, DeepSeek, Mistral, xAI, Ollama, or any OpenAI-compatible endpoint), lead-qualification automation, and a WhatsApp (Meta Cloud API) inbox with signed webhooks, idempotent processing, and per-workspace routing.
 
 </div>
 
@@ -31,7 +31,7 @@
 
 ## Tech stack
 
-Next.js 16.5 (App Router, `standalone` output) · React 19 · Tailwind CSS 4 · PostgreSQL 16 · Prisma 6.19 · Better Auth 1.7 · Groq (`openai/gpt-oss-120b`, env-configurable) · Fly.io deployment (Docker + Managed Postgres)
+Next.js 16.5 (App Router, `standalone` output) · React 19 · Tailwind CSS 4 · PostgreSQL 16 · Prisma 6.19 · Better Auth 1.7 · Multi-provider AI layer (`src/lib/ai-providers.ts`) — Groq/OpenAI/Anthropic/Google/Azure/OpenRouter/DeepSeek/Mistral/xAI/Ollama/Custom, per-workspace keys/models, connection testing · Fly.io deployment (Docker + Managed Postgres)
 
 ## Quick start (local)
 
@@ -57,7 +57,7 @@ See [`.env.example`](.env.example) for the full list. Production on Fly.io: `fly
 | `BETTER_AUTH_SECRET` / `BETTER_AUTH_URL` | Session signing + canonical app URL (required in prod) |
 | `GOOGLE_CLIENT_ID/SECRET` | Google sign-in (optional) |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Verification/reset/invite email (required in prod) |
-| `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_FAST_MODEL` | AI provider + models (or per-workspace in Settings) |
+| `AI_PROVIDER` + per-provider `*_API_KEY` / `*_MODEL` (see `.env.example`) | AI provider selection — Groq/OpenAI/Anthropic/Google/Azure/OpenRouter/DeepSeek/Mistral/xAI/Ollama/Custom, or per-workspace in Settings |
 | `WHATSAPP_*` | Meta Cloud API credentials + webhook secret/verify token |
 | `SETTINGS_ENCRYPTION_KEY` | Tenant-secret encryption key (defaults to `BETTER_AUTH_SECRET`) |
 

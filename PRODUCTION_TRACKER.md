@@ -131,6 +131,17 @@ Legend: `[x]` done & verified · `[~]` in progress · `[ ]` pending · `→` gat
 - [ ] Data export (CSV) per tenant; GDPR delete-my-data endpoint; audit-log retention job
 - [ ] E2E (Playwright) suite in CI; accessibility (axe) pass; i18n scaffolding
 
+
+### Phase 7 — Multi-provider AI (added 2026-12-15, operator request: "all kinds of AI provider support")
+- [x] Provider registry (`src/lib/ai-providers.ts`): Groq (native SDK), OpenAI, Anthropic Claude, Google Gemini, Azure OpenAI, OpenRouter, DeepSeek, Mistral, xAI, Ollama, Custom/OpenAI-compatible (any endpoint: LiteLLM, vLLM, LM Studio, Together, Fireworks…)
+- [x] Unified internal message/tool types + converters (OpenAI-style / Anthropic blocks / Gemini parts) — unit-tested
+- [x] `chatCompletion` + bounded `chatWithTools` loop; agent route, classification (fast tier, JSON-mode where supported, keyword fallback), qualification, WhatsApp auto-reply all run on the selected provider
+- [x] Config resolution: per-workspace Settings (encrypted key) → platform env (`AI_PROVIDER` + per-provider `*_API_KEY/*_MODEL`) → built-in defaults; legacy Groq fields remain back-compatible
+- [x] Settings UI: provider picker with per-provider hints/defaults, main+fast model, base URL, **Test connection** (`POST /api/settings/ai-test`, admin+, rate-limited, never echoes keys)
+- [x] Schema: `TenantSetting.aiProvider/aiApiKeyEnc/aiModel/aiFastModel/aiBaseUrl` + migration `20261215122610_ai_providers`
+- [x] **GATE:** live-verified vs real provider endpoints — OpenAI/Anthropic/Google fake keys return graceful `ok:false` auth errors; Ollama/custom unreachable → graceful connection error; clearing keys restores keyword-mock agent (see §7)
+- [~] Live *successful* completion pending operator keys (any provider) — use Settings → Test connection after pasting a real key
+
 ---
 
 ## 5. Target feature inventory (professional CRM checklist)
@@ -175,6 +186,9 @@ Until supplied: simulation mode (WhatsApp), keyword-fallback AI, log-only email.
 | 2026-12-15 | WhatsApp webhook: GET verify, simulation (authed), unsigned=403, signed=200, replay deduped | ✅ webhookEvents=1, exactly 1 inbound timeline row after replay |
 | 2026-12-15 | Production mode (`next start` + standalone `node server.js`): /api/health, mock-login=403, simulation rejected, unverified sign-in blocked, security headers, dashboard 307 guard | ✅ All verified |
 | 2026-12-15 | `npm audit` after upgrades | ⚠️ 4 high remain — all inside Prisma 6.19 CLI transitive deps (`effect`, `deepmerge-ts`); fix requires Prisma 7 breaking upgrade (backlog). Runtime server path unaffected |
+| 2026-12-15 | AI providers: `npm test` registry/converter/resolution suite | ✅ 24/24 tests pass; tsc + lint clean; build green (30 routes) |
+| 2026-12-15 | AI-TEST live: OpenAI/Anthropic/Google fake keys, Ollama unreachable | ✅ Graceful `ok:false` with real provider auth/connection errors; no keys echoed |
+| 2026-12-15 | Provider switch live: PUT custom→agent error path; clear keys→mock resumes | ✅ Both verified (caught+fixed legacy-groq fallback bug + empty-clear validation) |
 | 2026-12-15 | `flyctl config validate` | ⏳ Blocked: needs `fly auth login` (+ Docker build test needs Docker host) — see DEPLOY_FLY.md | |
 
 ## 8. Risks & mitigations

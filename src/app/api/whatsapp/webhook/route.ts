@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { sendWhatsAppMessage, verifyWebhookSignature } from "@/lib/whatsapp";
-import { classifyMessage, getGroqForTenant } from "@/lib/ai";
+import { classifyMessage } from "@/lib/ai";
+import { chatCompletion, getTenantAIConfig } from "@/lib/ai-providers";
 import { getResolvedSettings, isWhatsAppConfigured } from "@/lib/settings";
 import { logger } from "@/lib/logger";
 import crypto from "node:crypto";
@@ -239,16 +240,16 @@ async function processInbound(msg: InboundMessage) {
 
 async function generateAutoReply(
   msg: InboundMessage,
-  settings: Awaited<ReturnType<typeof getResolvedSettings>>,
+  _settings: Awaited<ReturnType<typeof getResolvedSettings>>,
   tenantId: string,
 ): Promise<string> {
-  const { groq } = await getGroqForTenant(tenantId);
-  if (!groq) {
+  const config = await getTenantAIConfig(tenantId);
+  if (!config.configured) {
     return `Hi ${msg.senderName}, thanks for messaging us! We received your WhatsApp and a representative will contact you shortly.`;
   }
   try {
-    const completion = await groq.chat.completions.create({
-      model: settings.groqFastModel,
+    const fastConfig = { ...config, model: config.fastModel };
+    const result = await chatCompletion(fastConfig, {
       messages: [
         {
           role: "user",
@@ -256,10 +257,11 @@ async function generateAutoReply(
         },
       ],
       temperature: 0.3,
+      maxTokens: 256,
     });
-    return completion.choices[0]?.message?.content?.slice(0, 1024) || "";
+    return result.text.slice(0, 1024);
   } catch (err) {
-    logger.warn({ err }, "Auto-reply generation failed");
+    logger.warn({ err, provider: config.provider }, "Auto-reply generation failed");
     return `Hi ${msg.senderName}, thanks for your message — a representative will follow up shortly.`;
   }
 }

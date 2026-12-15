@@ -63,14 +63,46 @@ export const agentChatSchema = z.object({
   conversationId: z.uuid().optional(),
 });
 
+// Keep in sync with AI_PROVIDER_IDS in src/lib/ai-providers.ts
+export const AI_PROVIDER_IDS = [
+  "groq",
+  "openai",
+  "anthropic",
+  "google",
+  "azure",
+  "openrouter",
+  "deepseek",
+  "mistral",
+  "xai",
+  "ollama",
+  "custom",
+] as const;
+
 export const settingsUpdateSchema = z.object({
+  // Legacy Groq fields (kept for API back-compat; maps onto provider=groq)
   groqApiKey: z.string().trim().min(8).max(512).optional(),
   clearGroqApiKey: z.boolean().optional(),
-  groqModel: z.string().trim().min(1).max(120).optional(),
+  groqModel: z.string().trim().min(1).max(200).optional(),
+  // Unified multi-provider AI fields
+  aiProvider: z.enum(AI_PROVIDER_IDS).optional(),
+  aiApiKey: z.string().trim().min(8).max(4096).optional(),
+  clearAiApiKey: z.boolean().optional(),
+  // Empty string clears the tenant override (handler maps "" -> null).
+  aiModel: z.string().trim().max(200).optional(),
+  aiFastModel: z.string().trim().max(200).optional(),
+  aiBaseUrl: z.string().trim().max(2048).optional(),
   whatsappAccessToken: z.string().trim().min(8).max(2048).optional(),
   clearWhatsappAccessToken: z.boolean().optional(),
   whatsappPhoneNumberId: z.string().trim().max(64).optional(),
   whatsappAutoReply: z.boolean().optional(),
+});
+
+export const aiTestSchema = z.object({
+  aiProvider: z.enum(AI_PROVIDER_IDS).optional(),
+  aiApiKey: z.string().trim().min(1).max(4096).optional(),
+  aiModel: z.string().trim().min(1).max(200).optional(),
+  aiFastModel: z.string().trim().min(1).max(200).optional(),
+  aiBaseUrl: z.string().trim().max(2048).optional(),
 });
 
 /** Parse JSON body with a schema; returns Zod issues instead of throwing raw errors to clients. */
