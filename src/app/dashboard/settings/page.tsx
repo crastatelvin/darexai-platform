@@ -279,7 +279,7 @@ export default function SettingsPage() {
       <div>
         <h1 className="text-2xl font-bold text-white">Workspace Settings</h1>
         <p className="text-zinc-400 text-sm mt-1">
-          Integration credentials for this workspace. Values saved here override platform defaults and are encrypted at rest.
+          Bring your own key (BYOK): provider keys you save here are encrypted and stay in this workspace only — the hosted platform ships with no shared API keys.
         </p>
       </div>
 

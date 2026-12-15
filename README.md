@@ -25,7 +25,7 @@
 ![Groq](https://img.badges.sh/Groq-Supported-F55036?style=for-the-badge&logo=groq&logoColor=white)
 ![WhatsApp](https://img.badges.sh/WhatsApp-CloudAPI-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)
 
-**🌐 Live demo: https://darexai-platform.fly.dev** (Fly.io · Singapore · Managed Postgres) — sign up with email/password to get your own workspace; AI agent runs on the platform ByNara-router provider by default, or bring your own key/provider in Settings.
+**🌐 Live demo: https://darexai-platform.fly.dev** (Fly.io · Singapore · Managed Postgres) — sign up with email/password to get your own workspace; AI is **BYOK (bring your own key)**: the hosted deployment ships with no platform API keys — each workspace adds its own provider key in Settings (encrypted per workspace), and the agent falls back to keyword mode until then.
 
 > **DareXAI** is a multi-tenant AI operations CRM: a kanban pipeline, tasks, unified timeline, an AI business agent with real database tool-calling (any provider: Groq, OpenAI, Claude, Gemini, Azure, OpenRouter, DeepSeek, Mistral, xAI, Ollama, or any OpenAI-compatible endpoint), lead-qualification automation, and a WhatsApp (Meta Cloud API) inbox with signed webhooks, idempotent processing, and per-workspace routing.
 

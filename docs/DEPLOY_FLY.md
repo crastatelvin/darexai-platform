@@ -72,7 +72,7 @@ fly logs --app darexai-platform                            # structured JSON log
 fly status --app darexai-platform
 ```
 
-Then in a browser: sign up with email (verify via inbox) → sign in with Google → create contact/deal/task → open Settings and paste a Groq key → chat with the agent.
+Then in a browser: sign up with email → create contact/deal/task → open Settings → AI Provider and paste **your own** provider key (BYOK — encrypted per workspace; nothing is shared) → Test connection → chat with the agent. Without a key the agent runs in keyword-fallback mode.
 
 ## 5. WhatsApp webhook registration (when Meta app is ready)
 

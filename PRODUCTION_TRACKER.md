@@ -1,6 +1,6 @@
 # DareXAI — Production Upgrade Tracker & Checklist
 
-> **Status:** ✅ LIVE on Fly.io — https://darexai-platform.fly.dev (deployed 2026-12-15, region sin, Managed Postgres). Local demo kept running in parallel. · **Started:** 2026-12-15 · **Working copy:** `/home/devi/Projects/darexai-platform`
+> **Status:** ✅ LIVE on Fly.io — https://darexai-platform.fly.dev (deployed 2026-12-15, region sin, Managed Postgres) in **BYOK-only mode: no platform AI keys in deployment secrets** (removed 2026-12-15 per operator instruction; each workspace supplies its own encrypted key in Settings). Local demo kept running in parallel. · **Started:** 2026-12-15 · **Working copy:** `/home/devi/Projects/darexai-platform`
 > **Upstream:** https://github.com/crastatelvin/darexai-platform @ `bc973df`
 > **Rule:** "Real production only" — no mock-auth in production, no plaintext secrets, no
 > committed generated code, every phase ends with a green build + tests before moving on.
@@ -194,6 +194,7 @@ Until supplied: simulation mode (WhatsApp), keyword-fallback AI, log-only email.
 | 2026-12-15 | Improvements: contacts edit/delete UI, Settings team management, Dockerfile prisma shim | ✅ lint/tsc/test/build green; pages screenshot-verified on local standalone server :3200 |
 | 2026-12-15 | **Fly.io deploy** (app `darexai-platform`, MPG `darexai-db` dev-256/sin, secrets incl. ByNara AI env) | ✅ Deployed after fixing runner `node_modules` for release-migrate; scaled to 1 machine |
 | 2026-12-15 | Live smoke on https://darexai-platform.fly.dev (health/signup/me/ai-test/agent multi-tool) | ✅ All pass (`pong` 1875ms from sin); local demo on :3200 kept running in parallel |
+| 2026-12-15 | **BYOK hardening**: removed AI_API_KEY/AI_PROVIDER/AI_BASE_URL/AI_MODEL Fly secrets | ✅ Fresh-workspace live check: `configured:false`, ai-test graceful “not set”, agent keyword-mode with DB tools. Remaining Fly secrets are app-generated config only (DATABASE_URL, BETTER_AUTH_SECRET/URL, WHATSAPP_VERIFY_TOKEN) — no third-party API keys |
 | 2026-12-15 | `flyctl config validate` | ✅ Valid (Fly token from past chat) | |
 
 ## 8. Risks & mitigations
