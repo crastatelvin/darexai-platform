@@ -9,7 +9,6 @@ import {
   Bot,
   Check,
   Code,
-  Globe,
   GraduationCap,
   Inbox,
   KanbanSquare,
@@ -25,7 +24,6 @@ import { meetsPasswordPolicy } from '@/lib/password';
 type Mode = 'signin' | 'signup';
 
 const DEMO_ENABLED = process.env.NEXT_PUBLIC_DEMO_LOGIN === 'true';
-const LIVE_DEMO_URL = 'https://darexai-platform.fly.dev';
 const GITHUB_URL = 'https://github.com/crastatelvin/darexai-platform';
 
 function scrollToAuth(nextMode?: Mode, setModeFn?: (m: Mode) => void) {
@@ -225,9 +223,6 @@ export default function Home() {
           <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-zinc-400">
             <a href="#features" className="hover:text-white transition">Features</a>
             <a href="#screenshots" className="hover:text-white transition">Product</a>
-            <a href={LIVE_DEMO_URL} target="_blank" rel="noreferrer" className="hover:text-white transition inline-flex items-center gap-1.5">
-              <Globe className="w-4 h-4" /> Live demo
-            </a>
             <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="hover:text-white transition inline-flex items-center gap-1.5">
               <Code className="w-4 h-4" /> GitHub
             </a>
@@ -541,9 +536,6 @@ export default function Home() {
             © 2026 DareXAI · Autonomous Agentic Operations CRM
           </p>
           <div className="flex items-center gap-5 text-sm text-zinc-400">
-            <a href={LIVE_DEMO_URL} target="_blank" rel="noreferrer" className="hover:text-white transition inline-flex items-center gap-1.5">
-              <Globe className="w-4 h-4" /> Live demo
-            </a>
             <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="hover:text-white transition inline-flex items-center gap-1.5">
               <Code className="w-4 h-4" /> GitHub
             </a>

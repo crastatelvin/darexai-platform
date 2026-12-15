@@ -4,26 +4,26 @@
 
 ### Autonomous Agentic Operations (Ops) CRM & Customer Communications Engine
 
-![Next.js](https://img.badges.sh/Next.js-16.5.1-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)
-![React](https://img.badges.sh/React-19.3.1-61DAFB?style=for-the-badge&logo=react&logoColor=black)
-![TypeScript](https://img.badges.sh/TypeScript-5.9.3-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![Tailwind CSS](https://img.badges.sh/TailwindCSS-4.3.2-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white)
+![Next.js](https://img.badges.sh/Next.js-16.5.1-000000?style=3d&logo=nextdotjs&logoColor=white)
+![React](https://img.badges.sh/React-19.3.1-61DAFB?style=3d&logo=react&logoColor=black)
+![TypeScript](https://img.badges.sh/TypeScript-5.9.3-3178C6?style=3d&logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.badges.sh/TailwindCSS-4.3.2-06B6D4?style=3d&logo=tailwindcss&logoColor=white)
 
-![PostgreSQL](https://img.badges.sh/PostgreSQL-16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
-![Prisma](https://img.badges.sh/Prisma-6.19.3-2D3748?style=for-the-badge&logo=prisma&logoColor=white)
-![Better Auth](https://img.badges.sh/BetterAuth-1.7.30-000000?style=for-the-badge&logo=betterauth&logoColor=white)
-![Node.js](https://img.badges.sh/Node.js-22-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)
+![PostgreSQL](https://img.badges.sh/PostgreSQL-16-4169E1?style=3d&logo=postgresql&logoColor=white)
+![Prisma](https://img.badges.sh/Prisma-6.19.3-2D3748?style=3d&logo=prisma&logoColor=white)
+![Better Auth](https://img.badges.sh/BetterAuth-1.7.30-000000?style=3d&logo=betterauth&logoColor=white)
+![Node.js](https://img.badges.sh/Node.js-22-339933?style=3d&logo=nodedotjs&logoColor=white)
 
-![Fly.io](https://img.badges.sh/Fly.io-Deployed-7140F8?style=for-the-badge&logo=flydotio&logoColor=white)
-![Vitest](https://img.badges.sh/Vitest-5.1.2-6E9F18?style=for-the-badge&logo=vitest&logoColor=white)
-![License](https://img.badges.sh/License-MIT-green?style=for-the-badge)
+![Fly.io](https://img.badges.sh/Fly.io-Deployed-7140F8?style=3d&logo=flydotio&logoColor=white)
+![Vitest](https://img.badges.sh/Vitest-5.1.2-6E9F18?style=3d&logo=vitest&logoColor=white)
+![License](https://img.badges.sh/License-MIT-green?style=3d)
 
-![AI Providers](https://img.badges.sh/AI-Providers-11_Supported-7C3AED?style=for-the-badge&logo=lucide%3ASparkles&logoColor=white)
-![OpenAI](https://img.badges.sh/OpenAI-Supported-412991?style=for-the-badge&logo=openai&logoColor=white)
-![Anthropic](https://img.badges.sh/Anthropic-Supported-D97757?style=for-the-badge&logo=anthropic&logoColor=white)
-![Gemini](https://img.badges.sh/GoogleGemini-Supported-8E75B6?style=for-the-badge&logo=googlegemini&logoColor=white)
-![Groq](https://img.badges.sh/Groq-Supported-F55036?style=for-the-badge&logo=groq&logoColor=white)
-![WhatsApp](https://img.badges.sh/WhatsApp-CloudAPI-25D366?style=for-the-badge&logo=whatsapp&logoColor=white)
+![AI Providers](https://img.badges.sh/AI-Providers-11_Supported-7C3AED?style=3d&logo=lucide%3ASparkles&logoColor=white)
+![OpenAI](https://img.badges.sh/OpenAI-Supported-412991?style=3d&logo=openai&logoColor=white)
+![Anthropic](https://img.badges.sh/Anthropic-Supported-D97757?style=3d&logo=anthropic&logoColor=white)
+![Gemini](https://img.badges.sh/GoogleGemini-Supported-8E75B6?style=3d&logo=googlegemini&logoColor=white)
+![Groq](https://img.badges.sh/Groq-Supported-F55036?style=3d&logo=groq&logoColor=white)
+![WhatsApp](https://img.badges.sh/WhatsApp-CloudAPI-25D366?style=3d&logo=whatsapp&logoColor=white)
 
 **🌐 Live demo: https://darexai-platform.fly.dev** (Fly.io · Singapore · Managed Postgres) — sign up with email/password to get your own workspace; AI is **BYOK (bring your own key)**: the hosted deployment ships with no platform API keys — each workspace adds its own provider key in Settings (encrypted per workspace), and the agent falls back to keyword mode until then.
 
@@ -63,6 +63,15 @@
 
 ### 9) Settings — AI providers (11), WhatsApp, team
 ![Settings](public/screenshots/09-settings.png)
+
+### 10) Settings — team members & roles
+![Team members](public/screenshots/10-settings-team.png)
+
+### 11) Sign-up — password strength meter & show/hide
+![Password strength](public/screenshots/11-signup-password.png)
+
+### 12) Collapsed sidebar (icon rail, persisted)
+![Collapsed sidebar](public/screenshots/12-sidebar-collapsed.png)
 
 </div>
 
