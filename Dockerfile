@@ -5,7 +5,11 @@ WORKDIR /app
 
 # --- deps ---
 FROM base AS deps
+# Prisma's postinstall runs `prisma generate`, which needs the schema present
+# and a (dummy) DATABASE_URL — generation does not connect to any database.
+ENV DATABASE_URL="postgresql://placeholder:placeholder@localhost:5432/placeholder"
 COPY package.json package-lock.json ./
+COPY prisma/schema.prisma ./prisma/schema.prisma
 RUN npm ci
 
 # --- build ---
