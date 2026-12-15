@@ -3,6 +3,8 @@
 import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { authClient } from '@/lib/auth-client';
+import PasswordField from '@/components/PasswordField';
+import { meetsPasswordPolicy } from '@/lib/password';
 import Link from 'next/link';
 
 function ResetPasswordForm() {
@@ -18,6 +20,10 @@ function ResetPasswordForm() {
     e.preventDefault();
     if (password !== confirm) {
       setError('Passwords do not match.');
+      return;
+    }
+    if (!meetsPasswordPolicy(password)) {
+      setError('Please choose a stronger password: 10+ characters, at least 3 of upper/lowercase, number, symbol — and not a common password.');
       return;
     }
     setLoading(true);
@@ -55,33 +61,24 @@ function ResetPasswordForm() {
           {error}
         </div>
       )}
-      <div>
-        <label htmlFor="new-password" className="block text-zinc-400 text-xs font-semibold uppercase tracking-wider mb-2">New password</label>
-        <input
-          id="new-password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-          minLength={10}
-          autoComplete="new-password"
-          className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-2.5 text-zinc-200 text-sm focus:outline-none focus:border-blue-500"
-          placeholder="At least 10 characters"
-        />
-      </div>
-      <div>
-        <label htmlFor="confirm-password" className="block text-zinc-400 text-xs font-semibold uppercase tracking-wider mb-2">Confirm password</label>
-        <input
-          id="confirm-password"
-          type="password"
-          value={confirm}
-          onChange={(e) => setConfirm(e.target.value)}
-          required
-          minLength={10}
-          autoComplete="new-password"
-          className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-4 py-2.5 text-zinc-200 text-sm focus:outline-none focus:border-blue-500"
-        />
-      </div>
+      <PasswordField
+        id="new-password"
+        label="New password"
+        value={password}
+        onChange={setPassword}
+        required
+        autoComplete="new-password"
+        placeholder="At least 10 characters"
+        showStrength
+      />
+      <PasswordField
+        id="confirm-password"
+        label="Confirm password"
+        value={confirm}
+        onChange={setConfirm}
+        required
+        autoComplete="new-password"
+      />
       <button
         type="submit"
         disabled={loading}

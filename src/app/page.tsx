@@ -19,6 +19,8 @@ import {
   Zap,
 } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
+import PasswordField from '@/components/PasswordField';
+import { meetsPasswordPolicy } from '@/lib/password';
 
 type Mode = 'signin' | 'signup';
 
@@ -409,26 +411,20 @@ export default function Home() {
                   placeholder="you@company.com"
                 />
               </div>
-              <div>
-                <label htmlFor="auth-password" className="block text-zinc-400 text-xs font-semibold uppercase tracking-wider mb-2">
-                  Password
-                </label>
-                <input
-                  id="auth-password"
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={10}
-                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                  className={inputCls}
-                  placeholder={mode === 'signup' ? 'At least 10 characters' : 'Your password'}
-                />
-              </div>
+              <PasswordField
+                id="auth-password"
+                label="Password"
+                value={password}
+                onChange={setPassword}
+                required
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                placeholder={mode === 'signup' ? 'At least 10 characters' : 'Your password'}
+                showStrength={mode === 'signup'}
+              />
 
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || (mode === 'signup' && !meetsPasswordPolicy(password))}
                 className="w-full py-3 bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-semibold rounded-lg shadow-lg shadow-blue-500/20 hover:shadow-blue-500/35 transition flex items-center justify-center disabled:opacity-60"
               >
                 {loading
