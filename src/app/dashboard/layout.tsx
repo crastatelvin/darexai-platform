@@ -16,6 +16,7 @@ import {
   ListTodo,
   Settings
 } from 'lucide-react';
+import Image from 'next/image';
 import { authClient } from '@/lib/auth-client';
 
 interface UserProfile {
@@ -76,14 +77,15 @@ export default function DashboardLayout({
       <aside className="w-64 border-r border-zinc-800 bg-zinc-900/40 backdrop-blur-md flex flex-col justify-between p-6">
         <div>
           {/* Logo */}
-          <div className="flex items-center gap-3 px-2 mb-8">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-blue-500/25">
-              D
-            </div>
-            <div>
-              <span className="font-bold text-lg tracking-tight text-white">DareX</span>
-              <span className="text-blue-400 font-semibold text-sm">AI</span>
-            </div>
+          <div className="flex items-center px-2 mb-8">
+            <Image
+              src="/images/darexai-logo.png"
+              alt="DAREXAI logo"
+              width={1022}
+              height={648}
+              priority
+              className="h-11 w-auto"
+            />
           </div>
 
           {/* Navigation Links */}

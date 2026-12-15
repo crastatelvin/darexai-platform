@@ -10,6 +10,10 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: 'DareXAI | AI Business Operations Platform',
   description: 'AI Business Operations Portal, Multi-tenant CRM and Automation Agent',
+  icons: {
+    icon: '/images/darexai-logo.png',
+    apple: '/images/darexai-logo.png',
+  },
 };
 
 export default function RootLayout({
