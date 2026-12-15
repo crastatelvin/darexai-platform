@@ -4,17 +4,13 @@ import { useState, useEffect, useRef } from 'react';
 import { 
   MessageSquare, 
   Send, 
-  User, 
   Smartphone, 
-  ArrowDownLeft, 
-  ArrowUpRight, 
   Sparkles,
   Terminal,
   Smile,
   Meh,
   Frown,
-  Activity,
-  Plus
+  Activity
 } from 'lucide-react';
 
 interface Contact {
@@ -24,6 +20,7 @@ interface Contact {
 }
 
 interface WhatsAppMessage {
+  type?: string;
   id: string;
   direction: 'inbound' | 'outbound';
   body: string;
@@ -54,12 +51,12 @@ export default function WhatsAppInbox() {
   // Fetch threads (contacts with timeline events)
   const fetchThreads = async () => {
     try {
-      setLoadingThreads(true);
       const res = await fetch('/api/crm/contacts');
       if (res.ok) {
         const data = await res.json();
         // Keep contacts that have phone numbers
-        const whatsappContacts = data.filter((c: any) => c.phone);
+        const allContacts = data as Array<{ id: string; name: string; phone: string | null }>;
+        const whatsappContacts = allContacts.filter((c) => c.phone);
         setThreads(whatsappContacts);
         if (whatsappContacts.length > 0 && !activeContactId) {
           setActiveContactId(whatsappContacts[0].id);
@@ -75,15 +72,15 @@ export default function WhatsAppInbox() {
   // Fetch WhatsApp logs for active contact thread
   const fetchThreadMessages = async (contactId: string) => {
     try {
-      setLoadingMessages(true);
       const res = await fetch(`/api/crm/timeline?contactId=${contactId}`);
       if (res.ok) {
         const data = await res.json();
         // Filter only WhatsApp events
-        const whatsappLogs = data
-          .filter((e: any) => e.type === 'whatsapp')
+        const allLogs = data as WhatsAppMessage[];
+        const whatsappLogs = allLogs
+          .filter((e) => e.type === 'whatsapp')
           // Sort ascending for thread flow
-          .sort((a: any, b: any) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+          .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
         setMessages(whatsappLogs);
       }
     } catch (err) {
@@ -94,13 +91,58 @@ export default function WhatsAppInbox() {
   };
 
   useEffect(() => {
-    fetchThreads();
+    let cancelled = false;
+    async function loadInitialThreads() {
+      try {
+        const res = await fetch('/api/crm/contacts');
+        if (res.ok) {
+          const data = await res.json();
+          const allContacts = data as Array<{ id: string; name: string; phone: string | null }>;
+          const whatsappContacts = allContacts.filter((c) => c.phone);
+          if (!cancelled) {
+            setThreads(whatsappContacts);
+            if (whatsappContacts.length > 0) {
+              setActiveContactId((prev) => prev ?? whatsappContacts[0].id);
+            }
+          }
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (!cancelled) setLoadingThreads(false);
+      }
+    }
+    void loadInitialThreads();
+    return () => {
+      cancelled = true;
+    };
+    // Initial load only.
   }, []);
 
   useEffect(() => {
-    if (activeContactId) {
-      fetchThreadMessages(activeContactId);
+    if (!activeContactId) return;
+    let cancelled = false;
+    async function loadThreadMessages() {
+      try {
+        const res = await fetch(`/api/crm/timeline?contactId=${activeContactId}`);
+        if (res.ok) {
+          const data = await res.json();
+          const allLogs = data as WhatsAppMessage[];
+          const whatsappLogs = allLogs
+            .filter((e) => e.type === 'whatsapp')
+            .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+          if (!cancelled) setMessages(whatsappLogs);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (!cancelled) setLoadingMessages(false);
+      }
     }
+    void loadThreadMessages();
+    return () => {
+      cancelled = true;
+    };
   }, [activeContactId]);
 
   useEffect(() => {
@@ -172,8 +214,9 @@ export default function WhatsAppInbox() {
       } else {
         throw new Error('Simulation endpoint failed');
       }
-    } catch (err: any) {
-      setSimulationLogs((prev) => [...prev, `[ERROR] Simulation failed: ${err.message}`]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setSimulationLogs((prev) => [...prev, `[ERROR] Simulation failed: ${msg}`]);
     } finally {
       setSimulating(false);
     }
@@ -182,9 +225,9 @@ export default function WhatsAppInbox() {
   const activeContact = threads.find((t) => t.id === activeContactId);
 
   const getSentimentEmoji = (sentiment: string | null) => {
-    if (sentiment === 'positive') return <Smile className="w-3.5 h-3.5 text-emerald-400" title="Positive Sentiment" />;
-    if (sentiment === 'negative') return <Frown className="w-3.5 h-3.5 text-red-400" title="Negative Sentiment" />;
-    return <Meh className="w-3.5 h-3.5 text-zinc-400" title="Neutral Sentiment" />;
+    if (sentiment === 'positive') return <Smile className="w-3.5 h-3.5 text-emerald-400" />;
+    if (sentiment === 'negative') return <Frown className="w-3.5 h-3.5 text-red-400" />;
+    return <Meh className="w-3.5 h-3.5 text-zinc-400" />;
   };
 
   return (

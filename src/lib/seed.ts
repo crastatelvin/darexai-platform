@@ -1,5 +1,5 @@
 import { db } from './db';
-import { mongoDb } from './mongodb';
+import { logger } from './logger';
 
 export async function seedTenantData(tenantId: string) {
   // Check if we already have seeded contacts
@@ -43,7 +43,7 @@ export async function seedTenantData(tenantId: string) {
   });
 
   // 2. Create Opportunities
-  const opp1 = await db.opportunity.create({
+  await db.opportunity.create({
     data: {
       title: 'Enterprise Software Licensing',
       value: 45000.0,
@@ -54,7 +54,7 @@ export async function seedTenantData(tenantId: string) {
     },
   });
 
-  const opp2 = await db.opportunity.create({
+  await db.opportunity.create({
     data: {
       title: 'AI Consultation & Discovery Workshop',
       value: 12000.0,
@@ -65,7 +65,7 @@ export async function seedTenantData(tenantId: string) {
     },
   });
 
-  const opp3 = await db.opportunity.create({
+  await db.opportunity.create({
     data: {
       title: 'Annual Support Retainer Contract',
       value: 8500.0,
@@ -99,7 +99,7 @@ export async function seedTenantData(tenantId: string) {
     },
   });
 
-  // 4. Create Unified Inbox Timeline Events in MongoDB
+  // 4. Create Unified Inbox Timeline Events (PostgreSQL)
   try {
     const eventsData = [
       {
@@ -160,9 +160,9 @@ export async function seedTenantData(tenantId: string) {
     ];
 
     for (const e of eventsData) {
-      await mongoDb.timelineEvent.create({ data: e });
+      await db.timelineEvent.create({ data: e });
     }
-  } catch (mongoError) {
-    console.error('Failed to seed MongoDB timeline logs:', mongoError);
+  } catch (seedError) {
+    logger.error({ err: seedError }, 'Failed to seed timeline logs');
   }
 }

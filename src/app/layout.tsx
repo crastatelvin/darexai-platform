@@ -14,7 +14,6 @@ export const metadata: Metadata = {
 
 export default function RootLayout({
   children,
-  ...props
 }: {
   children: React.ReactNode;
 }) {

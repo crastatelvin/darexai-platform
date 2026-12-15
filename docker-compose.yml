@@ -1,9 +1,10 @@
-version: '3.8'
-
+# Local development: PostgreSQL only (MongoDB removed in production upgrade).
+# App runs on the host (`npm run dev`) against this database.
 services:
   postgres:
-    image: postgres:15-alpine
+    image: postgres:16-alpine
     container_name: darexai-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgrespassword
@@ -12,16 +13,30 @@ services:
       - '5432:5432'
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d darexai_platform"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
-  mongodb:
-    image: mongo:6.0
-    container_name: darexai-mongodb
-    command: mongod --replSet rs0 --bind_ip_all
+  # Production-shaped app container (optional locally):
+  #   docker compose --profile app up --build
+  app:
+    profiles: ["app"]
+    build: .
+    container_name: darexai-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:postgrespassword@postgres:5432/darexai_platform?schema=public
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-dev-only-change-me-min-32-characters-long}
+      BETTER_AUTH_URL: http://localhost:3000
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+      NEXT_PUBLIC_DEMO_LOGIN: "true"
     ports:
-      - '27017:27017'
-    volumes:
-      - mongodata:/data/db
+      - '3000:3000'
+    command: ["sh", "-c", "npx prisma migrate deploy && node server.js"]
 
 volumes:
   pgdata:
-  mongodata:

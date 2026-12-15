@@ -7,9 +7,7 @@ import {
   MessageSquare, 
   ArrowUpRight, 
   ArrowDownLeft, 
-  Sparkles,
   Search,
-  Filter,
   Smile,
   Meh,
   Frown,
@@ -39,23 +37,25 @@ export default function UnifiedTimeline() {
   const [typeFilter, setTypeFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState<string>('');
 
-  const fetchEvents = async () => {
-    try {
-      setLoading(true);
-      const res = await fetch('/api/crm/timeline');
-      if (res.ok) {
-        const data = await res.json();
-        setEvents(data);
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchEvents();
+    let cancelled = false;
+    async function fetchEvents() {
+      try {
+        const res = await fetch('/api/crm/timeline');
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled) setEvents(data);
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void fetchEvents();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const filteredEvents = events.filter((e) => {

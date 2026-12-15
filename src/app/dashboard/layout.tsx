@@ -12,8 +12,11 @@ import {
   LogOut,
   Sparkles,
   Building2,
-  MessageSquare
+  MessageSquare,
+  ListTodo,
+  Settings
 } from 'lucide-react';
+import { authClient } from '@/lib/auth-client';
 
 interface UserProfile {
   name: string;
@@ -51,10 +54,7 @@ export default function DashboardLayout({
   }, [router]);
 
   const handleLogout = async () => {
-    // Clear cookies via route or mock logout clearing
-    // Let's implement logout endpoint or just client redirect which triggers state clear
-    // We can write a route for /api/auth/logout that deletes cookies, which is clean.
-    await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    await authClient.signOut().catch(() => {});
     router.push('/');
   };
 
@@ -65,6 +65,8 @@ export default function DashboardLayout({
     { name: 'WhatsApp Inbox', href: '/dashboard/whatsapp', icon: MessageSquare },
     { name: 'Unified Inbox', href: '/dashboard/timeline', icon: Mail },
     { name: 'Lead Automation', href: '/dashboard/automation', icon: Zap },
+    { name: 'Tasks', href: '/dashboard/tasks', icon: ListTodo },
+    { name: 'Settings', href: '/dashboard/settings', icon: Settings },
   ];
 
   return (

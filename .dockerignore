@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+.github
+.env
+.env.*
+!.env.example
+*.md
+PRODUCTION_TRACKER.md
+tests
+coverage
+npm-debug.log*
+.DS_Store
+.vercel

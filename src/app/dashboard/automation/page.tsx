@@ -52,8 +52,8 @@ export default function AutomationRunner() {
 
       const data = await res.json();
       setResult(data);
-    } catch (err: any) {
-      setError(err.message || 'Server error occurred.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Server error occurred.');
     } finally {
       setLoading(false);
     }
@@ -299,7 +299,7 @@ export default function AutomationRunner() {
                     </div>
                   ))}
                   <div className="pt-2 text-zinc-400 italic">
-                    AI reasoning: "{result.reasoning}"
+                    AI reasoning: &quot;{result.reasoning}&quot;
                   </div>
                 </>
               )}

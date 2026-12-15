@@ -1,25 +1,18 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { withAuth, ProtectedRouteContext } from '@/lib/protected-route';
-import { db } from '@/lib/db';
+import { NextResponse } from "next/server";
+import { withAuth } from "@/lib/protected-route";
+import { db } from "@/lib/db";
 
-export const GET = withAuth(async (req: NextRequest, ctx: ProtectedRouteContext) => {
-  const user = await db.user.findUnique({
-    where: { id: ctx.userId },
-    include: { tenant: true },
+/** Current user + active workspace profile (used by dashboard layout). */
+export const GET = withAuth(async (_req, ctx) => {
+  const org = await db.organization.findUnique({
+    where: { id: ctx.tenantId },
+    select: { id: true, name: true, slug: true },
   });
-
-  if (!user) {
-    return NextResponse.json({ error: 'User not found' }, { status: 404 });
-  }
-
   return NextResponse.json({
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    role: user.role,
-    tenant: {
-      id: user.tenant.id,
-      name: user.tenant.name,
-    },
+    id: ctx.userId,
+    email: ctx.email,
+    name: ctx.name,
+    role: ctx.role,
+    tenant: org ? { id: org.id, name: org.name, slug: org.slug } : null,
   });
 });

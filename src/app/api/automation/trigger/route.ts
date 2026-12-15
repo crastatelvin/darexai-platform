@@ -1,133 +1,91 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { withAuth, ProtectedRouteContext } from '@/lib/protected-route';
-import { db } from '@/lib/db';
-import { mongoDb } from '@/lib/mongodb';
-import Groq from 'groq-sdk';
+import { NextResponse } from "next/server";
+import { withAuth } from "@/lib/protected-route";
+import { db } from "@/lib/db";
+import { qualifyLead } from "@/lib/ai";
+import { getResolvedSettings, isWhatsAppConfigured } from "@/lib/settings";
+import { sendWhatsAppMessage } from "@/lib/whatsapp";
+import { automationTriggerSchema, parseBody } from "@/lib/validation";
+import { rateLimit, clientIp, RATE_LIMITS } from "@/lib/rate-limit";
+import { logger } from "@/lib/logger";
 
-export const POST = withAuth(async (req: NextRequest, ctx: ProtectedRouteContext) => {
+export const POST = withAuth(async (req, ctx) => {
   const { tenantId, userId } = ctx;
-  const body = await req.json().catch(() => ({}));
-  const { name, email, phone, notes } = body;
-
-  if (!name || !email) {
-    return NextResponse.json({ error: 'Name and Email are required' }, { status: 400 });
+  const rl = rateLimit(`automation:${clientIp(req)}:${userId}`, RATE_LIMITS.automation.limit, RATE_LIMITS.automation.windowMs);
+  if (!rl.success) {
+    return NextResponse.json({ error: "Rate limit exceeded" }, { status: 429 });
   }
 
+  const parsed = parseBody(automationTriggerSchema, await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.issues }, { status: 400 });
+  }
+  const { name, email, phone, notes } = parsed.data;
   const executionLogs: string[] = [];
   executionLogs.push(`[1/5] Initiating automation flow for lead: ${name} (${email})`);
 
-  // 1. Create Contact in PostgreSQL
-  let contact = await db.contact.findFirst({
-    where: { email, tenantId },
-  });
-
+  // 1. Upsert contact (unique per tenant+email)
+  let contact = await db.contact.findFirst({ where: { email, tenantId } });
   if (!contact) {
     contact = await db.contact.create({
-      data: {
-        name,
-        email,
-        phone: phone || null,
-        status: 'LEAD',
-        tenantId,
-      },
+      data: { name, email, phone: phone || null, status: "LEAD", tenantId },
     });
-    executionLogs.push(`Created new lead contact in database. ID: ${contact.id}`);
+    executionLogs.push(`Created new lead contact. ID: ${contact.id}`);
   } else {
-    executionLogs.push(`Found existing lead contact in database. ID: ${contact.id}`);
+    executionLogs.push(`Found existing lead contact. ID: ${contact.id}`);
   }
 
-  // 2. AI Qualification
-  executionLogs.push(`[2/5] Running AI Lead Qualification Analysis...`);
-  const apiKey = process.env.GROQ_API_KEY;
-  const isMock = !apiKey || apiKey === 'your-groq-api-key';
-
-  let qualificationScore = 50;
-  let qualificationReasoning = '';
-
-  if (isMock) {
-    // Mock Qualification logic based on keywords
-    const lowerNotes = (notes || '').toLowerCase();
-    if (lowerNotes.includes('budget') || lowerNotes.includes('enterprise') || lowerNotes.includes('immediate') || lowerNotes.includes('45k')) {
-      qualificationScore = 88;
-      qualificationReasoning = 'Lead indicates enterprise scale and immediate timeline with substantial budget.';
-    } else if (lowerNotes.includes('student') || lowerNotes.includes('free') || lowerNotes.includes('cheap')) {
-      qualificationScore = 32;
-      qualificationReasoning = 'Lead is budget-sensitive or educational profile, low commercial fit.';
-    } else {
-      qualificationScore = 72;
-      qualificationReasoning = 'Standard interest profile. Fits mid-market commercial tier.';
-    }
-    executionLogs.push(`[Mock AI] Assigned qualification score: ${qualificationScore}`);
-  } else {
-    try {
-      const groq = new Groq({ apiKey });
-      
-      const prompt = `Analyze the following business lead's profile details and assign a qualification score from 0 to 100 representing commercial sales potential.
-Provide your response strictly in JSON format. JSON keys: "score" (number), "reasoning" (string).
-
-Lead profile:
-Name: ${name}
-Email: ${email}
-Notes: ${notes || 'No description provided.'}`;
-
-      const chatCompletion = await groq.chat.completions.create({
-        model: 'llama-3.3-70b-versatile',
-        messages: [{ role: 'user', content: prompt }],
-        response_format: { type: 'json_object' } // Groq JSON response format enforce
-      });
-      
-      const text = chatCompletion.choices[0].message.content || '{}';
-      const parsed = JSON.parse(text);
-      
-      qualificationScore = parsed.score ?? 50;
-      qualificationReasoning = parsed.reasoning || '';
-      
-      executionLogs.push(`[Groq AI] Assigned qualification score: ${qualificationScore}`);
-    } catch (err: any) {
-      console.error('AI Qualification error:', err);
-      qualificationScore = 60;
-      qualificationReasoning = 'Fallback score. AI qualification system unavailable.';
-      executionLogs.push(`[AI Error] ${err.message || err}. Reverted to fallback score: 60`);
-    }
-  }
-
+  // 2. AI qualification
+  executionLogs.push("[2/5] Running AI Lead Qualification Analysis...");
+  const { score: qualificationScore, reasoning, source } = await qualifyLead(
+    { name, email, notes },
+    tenantId,
+  );
+  executionLogs.push(
+    `[${source === "ai" ? "Groq AI" : source === "mock" ? "Mock AI" : "Fallback AI"}] Assigned qualification score: ${qualificationScore}`,
+  );
   executionLogs.push(`Decision Point: Qualification Score is ${qualificationScore}. Threshold is 80.`);
 
   let autoWhatsAppSent = false;
   let autoTaskCreated = false;
 
-  // 3. Score > 80 Actions
+  // 3. Score > 80 actions
   if (qualificationScore > 80) {
-    executionLogs.push(`[3/5] Score > 80: Triggering automated outreach and follow-up creation.`);
+    executionLogs.push("[3/5] Score > 80: Triggering automated outreach and follow-up creation.");
+    const messageBody = `Hi ${name}! Thanks for reaching out. Your inquiry has been pre-qualified for our Accelerated Pilot Program. Let's schedule a kickoff call this week!`;
 
-    // A. Send Simulated WhatsApp
-    const messageBody = `Hi ${name}! Thanks for reaching out to us. Your inquiry about our services has been pre-qualified for our Accelerated Pilot Program. Let's schedule a kickoff call this week! Book here: calendly.com/darexai/kickoff.`;
-    
-    await mongoDb.timelineEvent.create({
+    const settings = await getResolvedSettings(tenantId);
+    let sendStatus = "Skipped (no phone on file)";
+    if (contact.phone) {
+      const result = await sendWhatsAppMessage(contact.phone, messageBody, {
+        accessToken: settings.whatsappAccessToken,
+        phoneNumberId: settings.whatsappPhoneNumberId,
+        configured: isWhatsAppConfigured(settings),
+      });
+      sendStatus = result.status;
+      autoWhatsAppSent = result.success;
+    }
+    await db.timelineEvent.create({
       data: {
         tenantId,
         contactId: contact.id,
-        type: 'whatsapp',
-        direction: 'outbound',
-        title: 'Automated Lead Qualification Outreach (WhatsApp)',
+        type: "whatsapp",
+        direction: "outbound",
+        title: "Automated Lead Qualification Outreach (WhatsApp)",
         body: messageBody,
-        sentiment: 'positive',
-        intent: 'sales',
+        sentiment: "positive",
+        intent: "sales",
+        metadata: { sendStatus },
       },
     });
-    autoWhatsAppSent = true;
-    executionLogs.push(`Simulated outbound WhatsApp message logged in contact's MongoDB timeline.`);
+    executionLogs.push(`WhatsApp outreach logged (${sendStatus}).`);
 
-    // B. Create Task
     const taskTitle = `Follow up with high-value lead: ${name}`;
-    const taskDesc = `Lead score: ${qualificationScore}%\nReasoning: ${qualificationReasoning}\n\nAutomated WhatsApp has been sent. Contact them to lock in a discovery call date.`;
-    
     await db.task.create({
       data: {
         title: taskTitle,
-        description: taskDesc,
-        status: 'PENDING',
-        dueDate: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000), // due tomorrow
+        description: `Lead score: ${qualificationScore}%\nReasoning: ${reasoning}\n\nAutomated WhatsApp sent. Contact them to lock in a discovery call date.`,
+        status: "PENDING",
+        dueDate: new Date(Date.now() + 24 * 60 * 60 * 1000),
         contactId: contact.id,
         tenantId,
         userId,
@@ -136,29 +94,27 @@ Notes: ${notes || 'No description provided.'}`;
     autoTaskCreated = true;
     executionLogs.push(`Created CRM follow-up task: "${taskTitle}" (due tomorrow).`);
   } else {
-    executionLogs.push(`[3/5] Score <= 80: Skipped automated outreach and task creation. Lead marked for manual review.`);
+    executionLogs.push("[3/5] Score <= 80: Skipped automated outreach and task creation. Lead marked for manual review.");
   }
 
-  // 4. Record Audit Log in PostgreSQL
-  executionLogs.push(`[4/5] Recording audit trail entry.`);
-  const auditDetails = `Lead: ${name} (${email}). Score: ${qualificationScore}/100. Actions: [WhatsApp: ${autoWhatsAppSent ? 'SENT' : 'SKIPPED'}, Task: ${autoTaskCreated ? 'CREATED' : 'SKIPPED'}]. Reasoning: ${qualificationReasoning}`;
-  
+  // 4. Audit
+  executionLogs.push("[4/5] Recording audit trail entry.");
   await db.auditLog.create({
     data: {
-      action: 'LEAD_QUALIFICATION_FLOW',
-      details: auditDetails,
+      action: "LEAD_QUALIFICATION_FLOW",
+      details: `Lead: ${name} (${email}). Score: ${qualificationScore}/100. Actions: [WhatsApp: ${autoWhatsAppSent ? "SENT" : "SKIPPED"}, Task: ${autoTaskCreated ? "CREATED" : "SKIPPED"}]. Reasoning: ${reasoning}`,
       tenantId,
       userId,
     },
   });
-  executionLogs.push(`Audit log recorded successfully.`);
-
-  executionLogs.push(`[5/5] Lead Qualification Workflow completed successfully.`);
+  logger.info({ tenantId, score: qualificationScore, source }, "Lead qualification complete");
+  executionLogs.push("[5/5] Lead Qualification Workflow completed successfully.");
 
   return NextResponse.json({
     success: true,
     score: qualificationScore,
-    reasoning: qualificationReasoning,
+    reasoning,
+    source,
     autoWhatsAppSent,
     autoTaskCreated,
     executionLogs,

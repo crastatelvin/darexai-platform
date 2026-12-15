@@ -2,18 +2,13 @@
 
 import { useState, useEffect } from 'react';
 import { 
-  Users, 
-  TrendingUp, 
   Plus, 
   Sparkles,
   DollarSign,
   Briefcase,
-  Layers,
-  ArrowRight,
   User,
   Phone,
-  Mail,
-  AlertCircle
+  Mail
 } from 'lucide-react';
 
 interface Contact {
@@ -64,7 +59,6 @@ export default function CRMPipeline() {
   // Fetch all CRM data
   const fetchData = async () => {
     try {
-      setLoading(true);
       const [contactsRes, oppsRes] = await Promise.all([
         fetch('/api/crm/contacts'),
         fetch('/api/crm/opportunities'),
@@ -84,7 +78,31 @@ export default function CRMPipeline() {
   };
 
   useEffect(() => {
-    fetchData();
+    let cancelled = false;
+    async function loadInitial() {
+      try {
+        const [contactsRes, oppsRes] = await Promise.all([
+          fetch('/api/crm/contacts'),
+          fetch('/api/crm/opportunities'),
+        ]);
+        if (contactsRes.ok && oppsRes.ok) {
+          const contactsData = await contactsRes.json();
+          const oppsData = await oppsRes.json();
+          if (!cancelled) {
+            setContacts(contactsData);
+            setOpportunities(oppsData);
+          }
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void loadInitial();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleAddContact = async (e: React.FormEvent) => {
@@ -399,7 +417,7 @@ export default function CRMPipeline() {
                 AI Recommendation: Next Best Action
               </h4>
               <p className="text-sm text-zinc-300 italic leading-relaxed">
-                "{selectedOpp.nextBestAction || 'No action computed. Move stage to trigger analysis.'}"
+                &quot;{selectedOpp.nextBestAction || 'No action computed. Move stage to trigger analysis.'}&quot;
               </p>
             </div>
 

@@ -1,34 +1,39 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { verifyToken } from '@/lib/auth';
+import { NextRequest, NextResponse } from "next/server";
+import { getTenantContext, roleAtLeast, type Role, type TenantContext } from "./session";
+import { logger } from "./logger";
 
-export interface ProtectedRouteContext {
-  userId: string;
-  tenantId: string;
-}
+export type { TenantContext };
 
-export function withAuth(
-  handler: (req: NextRequest, ctx: ProtectedRouteContext) => Promise<NextResponse>
-) {
-  return async (req: NextRequest) => {
-    const accessToken = req.cookies.get('access_token')?.value;
+type Handler = (
+  req: NextRequest,
+  ctx: TenantContext,
+) => Promise<Response>;
 
-    if (!accessToken) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+/**
+ * Auth guard for API route handlers.
+ * Handler may return a streamed `Response` (agent chat) or `NextResponse`.
+ * Optional `minRole` enforces workspace RBAC (member < admin < owner).
+ */
+export function withAuth(handler: Handler, opts?: { minRole?: Role }) {
+  return async (req: NextRequest): Promise<Response> => {
+    const ctx = await getTenantContext();
+    if (!ctx) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-
-    const decoded = verifyToken(accessToken);
-    if (!decoded || !decoded.userId || !decoded.tenantId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    if (opts?.minRole && !roleAtLeast(ctx.role, opts.minRole)) {
+      return NextResponse.json(
+        { error: `Requires ${opts.minRole} role or higher` },
+        { status: 403 },
+      );
     }
-
     try {
-      return await handler(req, {
-        userId: decoded.userId,
-        tenantId: decoded.tenantId,
-      });
+      return await handler(req, ctx);
     } catch (error) {
-      console.error('API Error:', error);
-      return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+      logger.error({ err: error, path: req.nextUrl.pathname }, "API error");
+      return NextResponse.json(
+        { error: "Internal Server Error" },
+        { status: 500 },
+      );
     }
   };
 }

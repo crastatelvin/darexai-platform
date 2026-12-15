@@ -43,3 +43,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# generated clients / local tooling
+/src/generated/
+/src/generated/prisma/
+.env*.local
+*.tsbuildinfo

@@ -4,11 +4,9 @@ import { useState, useEffect, useRef } from 'react';
 import { 
   Bot, 
   Send, 
-  Sparkles, 
   Plus, 
   MessageSquare,
   Wrench,
-  AlertCircle
 } from 'lucide-react';
 
 interface Conversation {
@@ -23,7 +21,7 @@ interface Message {
   text: string;
   toolCall?: {
     name: string;
-    args: any;
+    args: Record<string, unknown>;
   };
 }
 
@@ -33,7 +31,7 @@ export default function AgentChat() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
-  const [activeTool, setActiveTool] = useState<{ name: string; args: any } | null>(null);
+  const [activeTool, setActiveTool] = useState<{ name: string; args: Record<string, unknown> } | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
@@ -56,7 +54,7 @@ export default function AgentChat() {
         const data = await convsRes.json();
         setConversations(data);
         const savedId = typeof window !== 'undefined' ? sessionStorage.getItem('active_chat_id') : null;
-        if (savedId && data.some((c: any) => c.id === savedId)) {
+        if (savedId && data.some((c: Conversation) => c.id === savedId)) {
           setActiveConvId(savedId);
         } else if (data.length > 0 && !activeConvId) {
           changeActiveChat(data[0].id);
@@ -67,29 +65,52 @@ export default function AgentChat() {
     }
   };
 
-  // Fetch messages for active conversation
-  const fetchMessages = async (convId: string) => {
-    try {
-      const res = await fetch(`/api/agent/messages?conversationId=${convId}`);
-      if (res.ok) {
-        const data = await res.json();
-        setMessages(data);
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
 
   useEffect(() => {
-    fetchConversations();
+    let cancelled = false;
+    async function loadInitialConversations() {
+      try {
+        const convsRes = await fetch('/api/agent/conversations');
+        if (convsRes.ok) {
+          const data = (await convsRes.json()) as Conversation[];
+          if (cancelled) return;
+          setConversations(data);
+          const savedId =
+            typeof window !== 'undefined' ? sessionStorage.getItem('active_chat_id') : null;
+          if (savedId && data.some((c) => c.id === savedId)) {
+            setActiveConvId(savedId);
+          } else if (data.length > 0) {
+            changeActiveChat(data[0].id);
+          }
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+    void loadInitialConversations();
+    return () => {
+      cancelled = true;
+    };
+    // Initial load only; fetchConversations() remains for manual refreshes.
   }, []);
 
   useEffect(() => {
-    if (activeConvId) {
-      fetchMessages(activeConvId);
-    } else {
-      setMessages([]);
+    if (!activeConvId) return;
+    let cancelled = false;
+    async function loadMessages() {
+      try {
+        const res = await fetch(`/api/agent/messages?conversationId=${activeConvId}`);
+        if (res.ok && !cancelled) {
+          setMessages((await res.json()) as Message[]);
+        }
+      } catch (err) {
+        console.error(err);
+      }
     }
+    void loadMessages();
+    return () => {
+      cancelled = true;
+    };
   }, [activeConvId]);
 
   useEffect(() => {
@@ -134,7 +155,7 @@ export default function AgentChat() {
       const decoder = new TextDecoder();
       
       let assistantMessageText = '';
-      let tempAssistantMsgId = Math.random().toString();
+      const tempAssistantMsgId = Math.random().toString();
 
       // Placeholder assistant message
       setMessages((prev) => [
@@ -199,14 +220,15 @@ export default function AgentChat() {
               )
             );
           }
-        } catch (_) {}
+        } catch {}
       }
 
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
+      const msg = err instanceof Error ? err.message : String(err);
       setMessages((prev) => [
         ...prev,
-        { id: Math.random().toString(), sender: 'assistant', text: `Error occurred during message transmission: ${err.message}` },
+        { id: Math.random().toString(), sender: 'assistant', text: `Error occurred during message transmission: ${msg}` },
       ]);
     } finally {
       setIsStreaming(false);
@@ -262,11 +284,11 @@ export default function AgentChat() {
         {/* Floating Instruction help */}
         <div className="p-4 border-t border-zinc-800/60 text-[10px] text-zinc-500 bg-zinc-950/20 space-y-1.5 font-medium leading-relaxed">
           <div className="text-zinc-400 font-bold uppercase tracking-wider">Available Commands:</div>
-          <div>• "Search for Bob"</div>
-          <div>• "Create task to call Alice tomorrow"</div>
-          <div>• "Update opportunity AI Consultation stage to PROPOSAL"</div>
-          <div>• "Send WhatsApp message to Alice"</div>
-          <div>• "Show pipeline metrics summary"</div>
+          <div>• &quot;Search for Bob&quot;</div>
+          <div>• &quot;Create task to call Alice tomorrow&quot;</div>
+          <div>• &quot;Update opportunity AI Consultation stage to PROPOSAL&quot;</div>
+          <div>• &quot;Send WhatsApp message to Alice&quot;</div>
+          <div>• &quot;Show pipeline metrics summary&quot;</div>
         </div>
       </div>
 

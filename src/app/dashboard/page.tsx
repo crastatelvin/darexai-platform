@@ -7,7 +7,6 @@ import {
   CheckSquare, 
   Bell, 
   FileText, 
-  AlertCircle,
   ArrowUpRight,
   Activity,
   MessageSquare
@@ -91,7 +90,7 @@ export default function DashboardOverview() {
         </h2>
         <div className="grid gap-3">
           {data.aiAlerts.map((alert, idx) => (
-            <Alert key={idx} type={alert.type as any} message={alert.message} />
+            <Alert key={idx} type={(alert.type as 'success' | 'warning' | 'danger' | 'info') || 'info'} message={alert.message} />
           ))}
         </div>
       </div>
@@ -176,7 +175,7 @@ export default function DashboardOverview() {
                     </span>
                     <span className="text-xs text-zinc-300 font-medium">{act.title}</span>
                   </div>
-                  <p className="text-xs text-zinc-500 line-clamp-1 italic">"{act.body}"</p>
+                  <p className="text-xs text-zinc-500 line-clamp-1 italic">&quot;{act.body}&quot;</p>
                 </div>
               ))
             )}
